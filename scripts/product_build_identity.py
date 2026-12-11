@@ -27,6 +27,7 @@ def product_features(core, extra=""):
         ("native-ebpf", "native-ebpf"),
         ("allocator-jemalloc", "jemalloc"),
         ("native-ebpf", "bpf-btf"),
+        ("craftls-tls", "craftls"),
         ("test-boringssl-tcp-tls", "boringssl-tcp"),
         ("test-boringssl-quic", "boringssl-quic"),
         ("allocator-system", "allocator-system"),
