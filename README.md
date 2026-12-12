@@ -136,8 +136,8 @@ Prerequisites:
 Recommended checkout layout:
 
 ```bash
-git clone https://github.com/ksong008/DaedNext.git
-git clone https://github.com/ksong008/DaeNext.git
+git clone --branch craftls https://github.com/ksong008/DaedNext.git
+git clone --branch craftls https://github.com/ksong008/DaeNext.git
 cd DaedNext
 ```
 
@@ -155,8 +155,8 @@ The Makefile auto-detects `./DaeNext`, `../DaeNext`, or `../../DaeNext`. Use
 
 The Makefile keeps the DaeNext Cargo default features enabled. Its default
 `RUST_FEATURES=native-ebpf` is additive, so a normal product build also includes
-the product API, resident runtime, jemalloc, and the production BoringSSL
-TCP-TLS and QUIC providers.
+the product API, resident runtime, jemalloc, and Craftls for TCP TLS and QUIC
+with AWS-LC cryptography.
 
 | Make or environment parameter           | Default          | Meaning                                                                                                                 |
 | --------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -278,7 +278,7 @@ The daemon core is built from the DaeNext Rust workspace. Release workflows
 checkout `ksong008/DaeNext`, build the Rust-native `daed` binary with native
 eBPF support, then package it with this repository's WebUI and install assets.
 
-CI defaults to the latest DaeNext `work/boringssl` commit, as configured in
+CI defaults to the latest DaeNext `craftls` commit, as configured in
 `.github/daenext-core-ref`. Each workflow resolves the ref once and uses that
 commit for every core checkout, including build matrices and source archives.
 The resolved SHA is recorded in the workflow summary. Set the `daenext_ref`

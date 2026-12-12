@@ -5,14 +5,14 @@ on:
   # behavior have been observed on the default branch.
   # push:
   #   branches:
-  #     - work/boringssl
+  #     - craftls
   # pull_request:
   #   branches:
-  #     - work/boringssl
+  #     - craftls
   workflow_dispatch:
     inputs:
       daenext_ref:
-        description: Optional DaeNext core branch, tag or SHA. Empty follows work/boringssl.
+        description: Optional DaeNext core branch, tag or SHA. Empty uses .github/daenext-core-ref.
         required: false
         type: string
 

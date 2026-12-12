@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       daenext_ref:
-        description: Optional DaeNext core branch, tag or SHA. Empty follows work/boringssl.
+        description: Optional DaeNext core branch, tag or SHA. Empty uses .github/daenext-core-ref.
         required: false
         type: string
 

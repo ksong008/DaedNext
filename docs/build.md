@@ -42,7 +42,7 @@ make RUST_WORKSPACE=/path/to/DaeNext
 The version identity records both checkout commits and the product features
 enabled by the core's defaults plus `RUST_FEATURES`. Local builds use the core
 checkout as it stands; they do not fetch newer commits automatically. CI follows
-`.github/daenext-core-ref` (currently `work/boringssl`) and resolves it once to an
+`.github/daenext-core-ref` (currently `craftls`) and resolves it once to an
 immutable commit shared by all architecture jobs. Push core changes before
 starting a remote release build.
 

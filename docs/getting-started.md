@@ -202,9 +202,9 @@ docker compose up -d
 ### Build from Source
 
 ```bash
-git clone --branch work/boringssl https://github.com/ksong008/DaedNext
+git clone --branch craftls https://github.com/ksong008/DaedNext
 cd DaedNext
-git clone --branch work/boringssl https://github.com/ksong008/DaeNext DaeNext
+git clone --branch craftls https://github.com/ksong008/DaeNext DaeNext
 docker build -t daed .
 ```
 
