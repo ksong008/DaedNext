@@ -28,7 +28,7 @@ endif
 ## End Web
 
 ## Begin Bundle
-RUST_WORKSPACE ?= $(shell for dir in "$(CURDIR)/DaeNext" "$(CURDIR)/../DaeNext" "$(CURDIR)/../../DaeNext"; do if [ -f "$$dir/Cargo.toml" ]; then cd "$$dir" && pwd; exit; fi; done; printf "%s/DaeNext" "$(CURDIR)")
+RUST_WORKSPACE ?= $(CURDIR)/DaeNext
 RUST_MANIFEST ?= $(RUST_WORKSPACE)/Cargo.toml
 RUST_TARGET_DIR ?= $(RUST_WORKSPACE)/target
 RUST_TARGET ?=

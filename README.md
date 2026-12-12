@@ -148,8 +148,9 @@ pnpm install
 make RUST_WORKSPACE=../DaeNext
 ```
 
-The Makefile auto-detects `./DaeNext`, `../DaeNext`, or `../../DaeNext`. Use
-`RUST_WORKSPACE=/path/to/DaeNext` when your checkout uses a different layout.
+The Makefile defaults to `./DaeNext`. For a sibling checkout, pass
+`RUST_WORKSPACE=../DaeNext` as shown above. The selected core must provide the
+Craftls TLS backend.
 
 ### Build Parameters
 
@@ -160,7 +161,7 @@ with AWS-LC cryptography.
 
 | Make or environment parameter           | Default          | Meaning                                                                                                                 |
 | --------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `RUST_WORKSPACE`                        | auto-detected    | Path to the DaeNext Cargo workspace.                                                                                    |
+| `RUST_WORKSPACE`                        | `./DaeNext`      | Path to the DaeNext Craftls Cargo workspace.                                                                            |
 | `RUST_TARGET`                           | host target      | Rust target triple. Cross builds also require the matching Rust target, linker, C compiler, C++ compiler, and archiver. |
 | `RUST_TARGET_DIR`                       | `DaeNext/target` | Cargo cache/output directory. Use a different directory for each target or CPU level when builds run concurrently.      |
 | `RUST_FEATURES`                         | `native-ebpf`    | Additional `dae-daemon` Cargo features. This does not disable default features.                                         |
@@ -278,7 +279,8 @@ The daemon core is built from the DaeNext Rust workspace. Release workflows
 checkout `ksong008/DaeNext`, build the Rust-native `daed` binary with native
 eBPF support, then package it with this repository's WebUI and install assets.
 
-CI defaults to the latest DaeNext `craftls` commit, as configured in
+GitHub workflows run only on manual dispatch. CI defaults to the latest DaeNext
+`craftls` commit, as configured in
 `.github/daenext-core-ref`. Each workflow resolves the ref once and uses that
 commit for every core checkout, including build matrices and source archives.
 The resolved SHA is recorded in the workflow summary. Set the `daenext_ref`

@@ -6,26 +6,40 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_prebuilt_release import hashes, validate_identity, verified_assets
-from product_build_identity import product_features
+from check_prebuilt_release import expected_binary_version, hashes, validate_identity, verified_assets
+from product_build_identity import craftls_product_features
 
 
 class BuildIdentityTests(unittest.TestCase):
     def test_defaults_and_extra_features_both_reach_identity(self):
         metadata = {"packages": [{"name": "dae-daemon", "features": {
             "default": ["product-api", "allocator-jemalloc", "tls"],
-            "tls": ["test-boringssl-tcp-tls", "test-boringssl-quic"],
+            "tls": ["craftls-tls"],
             "native-ebpf": ["dep:loader"],
         }}]}
-        with patch("product_build_identity.subprocess.check_output", return_value=json.dumps(metadata)):
-            self.assertEqual(product_features(Path("core"), "native-ebpf"), [
-                "native-ebpf", "jemalloc", "bpf-btf", "boringssl-tcp", "boringssl-quic",
-            ])
-            self.assertNotIn("native-ebpf", product_features(Path("core")))
+        with TemporaryDirectory() as temporary:
+            core = Path(temporary)
+            (core / "Cargo.toml").touch()
+            with patch("product_build_identity.subprocess.check_output", return_value=json.dumps(metadata)):
+                self.assertEqual(craftls_product_features(core, "native-ebpf"), [
+                    "native-ebpf", "jemalloc", "bpf-btf", "craftls",
+                ])
+                self.assertNotIn("native-ebpf", craftls_product_features(core))
+                with self.assertRaisesRegex(ValueError, "Craftls TLS backend"):
+                    craftls_product_features(core, "test-boringssl-tcp-tls")
+
+    def test_embedded_version_is_independent_of_linux_package_iteration(self):
+        environ = {"PACKAGE_VERSION": "3.2.0", "PACKAGE_RELEASE": "2"}
+        self.assertEqual(expected_binary_version(environ), "3.2.0-rbc2")
+        environ["PACKAGE_RELEASE"] = "102~rbc2"
+        with self.assertRaisesRegex(ValueError, "DAED_VERSION"):
+            expected_binary_version(environ)
+        environ["DAED_VERSION"] = "3.2.0-rbc2"
+        self.assertEqual(expected_binary_version(environ), "3.2.0-rbc2")
 
     def test_old_core_or_ui_cannot_be_packaged_under_current_release(self):
-        expected = {"version": "3.2.0-rb83", "core": "abcdef123456", "ui": "fedcba654321",
-                    "target": "linux-x86_64-v3", "features": "native-ebpf,jemalloc,bpf-btf,boringssl-tcp,boringssl-quic"}
+        expected = {"version": "3.2.0-rbc2", "core": "abcdef123456", "ui": "fedcba654321",
+                    "target": "linux-x86_64-v3", "features": "native-ebpf,jemalloc,bpf-btf,craftls"}
         def line(fields):
             return "daed rust-native product " + " ".join(f"{k}={v}" for k, v in fields.items())
         validate_identity(line(expected), expected)

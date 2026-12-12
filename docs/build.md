@@ -32,23 +32,27 @@ This will:
 3. Compile the Rust `daed` binary from the DaeNext Cargo workspace
 4. Output the `daed` binary
 
-The Rust workspace path is auto-detected from `./DaeNext`, `../DaeNext`, or
-`../../DaeNext`. Override it when your checkout uses a different layout:
+The Rust workspace defaults to `./DaeNext`. Select the Craftls core explicitly
+when your checkout uses a different layout.
 
 ```bash
 make RUST_WORKSPACE=/path/to/DaeNext
 ```
 
 The version identity records both checkout commits and the product features
-enabled by the core's defaults plus `RUST_FEATURES`. Local builds use the core
-checkout as it stands; they do not fetch newer commits automatically. CI follows
-`.github/daenext-core-ref` (currently `craftls`) and resolves it once to an
-immutable commit shared by all architecture jobs. Push core changes before
-starting a remote release build.
+enabled by the core's defaults plus `RUST_FEATURES`. Local builds use the
+selected checkout as it stands. GitHub workflows run only on manual dispatch.
+They follow `.github/daenext-core-ref` (currently `craftls`) and resolve it
+once to an immutable commit shared by all architecture jobs. Publish the core
+commit to GitHub before starting a remote build.
 
-The ARM64 Linux and OpenWrt build scripts use the same Makefile build and identity
-as native builds. Set `PACKAGE_VERSION` and `PACKAGE_RELEASE` to record the
-release version, and `DAENEXT_ROOT` to select the core checkout.
+The ARM64 Linux and OpenWrt build scripts use the same Makefile and
+`RUST_WORKSPACE` setting. They also accept `DAENEXT_ROOT` as a fallback.
+For numeric revisions, the default embedded version is
+`${PACKAGE_VERSION}-rbc${PACKAGE_RELEASE}` for Linux and uses the OpenWrt
+revision for OpenWrt. Set `DAED_VERSION` to specify the embedded version
+explicitly, including when using a Linux package iteration such as `102~rbc2`.
+`OPENWRT_PACKAGE_RELEASE` defaults to `PACKAGE_RELEASE` and must be numeric.
 
 ## Package Prebuilt Binaries
 
@@ -70,22 +74,25 @@ Use the usual `sha256sum` format and the two basenames.
 Run the packager with an empty or absent `RELEASE_DIR/packages` directory.
 
 ```bash
-RELEASE_DIR="$PWD/build/rb83/release-final" \
-PACKAGE_VERSION=3.2.0 PACKAGE_RELEASE=83 \
+RELEASE_DIR="$PWD/build/rbc2/release-final" \
+PACKAGE_VERSION=3.2.0 DAED_VERSION=3.2.0-rbc2 \
+PACKAGE_RELEASE=102~rbc2 OPENWRT_PACKAGE_RELEASE=102 \
 RUST_WORKSPACE=/path/to/DaeNext \
 APK_TOOL=/path/to/apk \
 bash scripts/package_prebuilt_release.sh
 ```
 
-Before packaging, the script checks all three binary identities against the
-clean core and UI checkouts, package version, architecture and selected product
-features, then checks the WebUI build receipt and the selected Geo digests.
+Before packaging, the script checks that each binary is a static ELF of the
+expected architecture, with neither a program interpreter nor shared library
+dependencies. It also checks all three binary identities against the clean core
+and UI checkouts, expected embedded version, target, and selected product
+features, and verifies the WebUI build receipt and Geo digests.
 ARM64 verification uses
 `qemu-aarch64` (override with `QEMU_AARCH64`). The release directory receives
 `source-provenance.json` with source commits and hashes of binaries, web assets
 and geodata.
 
-This requires `fpm`, RPM and DEB packaging tools, native and ARM64 `strip`,
+This requires `fpm`, RPM and DEB packaging tools, `readelf`, native and ARM64 `strip`,
 and apk-tools 3 with `mkpkg`. It creates six Linux DEB/RPM packages and twelve
 OpenWrt IPK/APK packages: x86_64 v2/v3 plus aarch64 generic, cortex-a53, cortex-a72,
 and cortex-a76. All ARM64 package labels use the same generic ARM64 binary.

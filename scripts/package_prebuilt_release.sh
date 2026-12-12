@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Each package wrapper reads its own subshell's environment.
+# shellcheck disable=SC2030,SC2031
 set -euo pipefail
 
 REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,6 +26,14 @@ cp "$REPO_DIR/build/package-sources/geodata/"{geoip.dat,geosite.dat} "$PACKAGE_G
 for flavor in linux-x86_64-v2 linux-x86_64-v3 linux-arm64; do
   cp -L --preserve=mode "$RELEASE_DIR/binaries/daed-$flavor" "$PACKAGE_WORK/binaries/"
 done
+(
+  source "$REPO_DIR/scripts/package_openwrt_arm64.sh"
+  check_openwrt_package_release
+  for level in v2 v3; do
+    check_openwrt_binary "$PACKAGE_WORK/binaries/daed-linux-x86_64-$level" x86_64
+  done
+  check_openwrt_binary "$PACKAGE_WORK/binaries/daed-linux-arm64" aarch64
+)
 python3 "$REPO_DIR/scripts/check_prebuilt_release.py" --release-dir "$PACKAGE_WORK" \
   --web-dir "$PACKAGE_WEB_DIR" --geodata-dir "$PACKAGE_GEODATA_DIR"
 
@@ -56,18 +66,18 @@ python3 "$REPO_DIR/scripts/check_prebuilt_release.py" --release-dir "$PACKAGE_WO
   mkdir -p "$OUT_DIR"
   source "$REPO_DIR/scripts/package_openwrt_arm64.sh"
   for level in v2 v3; do
-    STRIP_TOOL=strip build_rootfs "$PACKAGE_WORK/binaries/daed-linux-x86_64-$level" "$OUT_DIR/rootfs-$level"
+    STRIP_TOOL="strip" build_rootfs "$PACKAGE_WORK/binaries/daed-linux-x86_64-$level" "$OUT_DIR/rootfs-$level" x86_64
     build_ipk "$OUT_DIR/rootfs-$level" "$OUT_DIR/control-$level" \
-      "$PACKAGE_DIR/daed_${PACKAGE_VERSION}-r${PACKAGE_RELEASE}_openwrt_x86_64-$level.ipk" x86_64
+      "$PACKAGE_DIR/daed_${PACKAGE_VERSION}-r${OPENWRT_PACKAGE_RELEASE}_openwrt_x86_64-$level.ipk" x86_64
     build_apk "$OUT_DIR/rootfs-$level" "$OUT_DIR/scripts-$level" \
-      "$PACKAGE_DIR/daed-${PACKAGE_VERSION}-r${PACKAGE_RELEASE}.openwrt-x86_64-$level.apk" x86_64
+      "$PACKAGE_DIR/daed-${PACKAGE_VERSION}-r${OPENWRT_PACKAGE_RELEASE}.openwrt-x86_64-$level.apk" x86_64
   done
-  build_rootfs "$PACKAGE_WORK/binaries/daed-linux-arm64" "$OUT_DIR/rootfs-arm64"
+  build_rootfs "$PACKAGE_WORK/binaries/daed-linux-arm64" "$OUT_DIR/rootfs-arm64" aarch64
   for arch in $OPENWRT_ARM64_PACKAGE_ARCHES; do
     build_ipk "$OUT_DIR/rootfs-arm64" "$OUT_DIR/control-$arch" \
-      "$PACKAGE_DIR/daed_${PACKAGE_VERSION}-r${PACKAGE_RELEASE}_openwrt_$arch.ipk" "$arch"
+      "$PACKAGE_DIR/daed_${PACKAGE_VERSION}-r${OPENWRT_PACKAGE_RELEASE}_openwrt_$arch.ipk" "$arch"
     build_apk "$OUT_DIR/rootfs-arm64" "$OUT_DIR/scripts-$arch" \
-      "$PACKAGE_DIR/daed-${PACKAGE_VERSION}-r${PACKAGE_RELEASE}.openwrt-$arch.apk" "$arch"
+      "$PACKAGE_DIR/daed-${PACKAGE_VERSION}-r${OPENWRT_PACKAGE_RELEASE}.openwrt-$arch.apk" "$arch"
   done
 )
 (cd "$PACKAGE_DIR" && sha256sum ./*.deb ./*.rpm ./*.ipk ./*.apk > SHA256SUMS)
