@@ -151,7 +151,15 @@ jobs:
           make
 
       - name: Smoke test
-        run: ./bundled/${{ matrix.output_name }} --version
+        env:
+          CORE_SHA: ${{ needs.resolve-daenext-ref.outputs.daenext_ref }}
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          version="$(./bundled/${{ matrix.output_name }} --version)"
+          printf '%s\n' "$version"
+          grep -Fq " core=${CORE_SHA:0:12} " <<< "$version"
+          grep -Eq ' features=([^ ,]+,)*craftls(,|$)' <<< "$version"
 
       - name: Collect runtime files
         run: |
@@ -160,6 +168,7 @@ jobs:
           cp install/daed.service artifact/
           cp install/daed.desktop artifact/
           cp -r install/icons artifact/icons
+          cp -r dist artifact/web
           curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --show-error \
             -o artifact/geoip.dat https://github.com/v2rayA/dist-v2ray-rules-dat/raw/master/geoip.dat
           curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --show-error \

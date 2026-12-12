@@ -30,16 +30,16 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      manual_release: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name != '' && 'true' || 'false' }}
+      manual_release: ${{ inputs.tag_name != '' && 'true' || 'false' }}
       release_branch: ${{ github.ref_name }}
-      checkout_ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.tag_name != '' && github.sha) || steps.release.outputs['apps/web--tag_name'] || github.sha }}
+      checkout_ref: ${{ (inputs.tag_name != '' && github.sha) || steps.release.outputs['apps/web--tag_name'] || github.sha }}
       tag_name: ${{ steps.release.outputs['apps/web--tag_name'] || inputs.tag_name }}
-      release_created: ${{ steps.release.outputs['apps/web--release_created'] || (github.event_name == 'workflow_dispatch' && inputs.tag_name != '' && 'true') || 'false' }}
-      publish_extras: ${{ (steps.release.outputs['apps/web--release_created'] == 'true' || (github.event_name == 'workflow_dispatch' && inputs.tag_name != '')) && 'true' || 'false' }}
+      release_created: ${{ steps.release.outputs['apps/web--release_created'] || (inputs.tag_name != '' && 'true') || 'false' }}
+      publish_extras: ${{ (steps.release.outputs['apps/web--release_created'] == 'true' || inputs.tag_name != '') && 'true' || 'false' }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.tag_name == '' }}
+        if: ${{ inputs.tag_name == '' }}
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: ${{ github.ref_name }}
@@ -312,24 +312,6 @@ jobs:
             cc: mips64el-linux-gnuabi64-gcc
             cxx: mips64el-linux-gnuabi64-g++
             ar: mips64el-linux-gnuabi64-ar
-          - target_os: linux
-            target_arch: mipsle
-            rust_target: mipsel-unknown-linux-gnu
-            cargo_target_env: MIPSEL_UNKNOWN_LINUX_GNU
-            cross_packages: gcc-mipsel-linux-gnu g++-mipsel-linux-gnu
-            linker: mipsel-linux-gnu-gcc
-            cc: mipsel-linux-gnu-gcc
-            cxx: mipsel-linux-gnu-g++
-            ar: mipsel-linux-gnu-ar
-          - target_os: linux
-            target_arch: mips
-            rust_target: mips-unknown-linux-gnu
-            cargo_target_env: MIPS_UNKNOWN_LINUX_GNU
-            cross_packages: gcc-mips-linux-gnu g++-mips-linux-gnu
-            linker: mips-linux-gnu-gcc
-            cc: mips-linux-gnu-gcc
-            cxx: mips-linux-gnu-g++
-            ar: mips-linux-gnu-ar
           # END Linux MIPS
       fail-fast: false
 
@@ -651,10 +633,6 @@ jobs:
             installer-daed-linux-mips64.rpm
             installer-daed-linux-mips64le.deb
             installer-daed-linux-mips64le.rpm
-            installer-daed-linux-mips32le.deb
-            installer-daed-linux-mips32le.rpm
-            installer-daed-linux-mips32.deb
-            installer-daed-linux-mips32.rpm
           )
           for installer in "${expected_installers[@]}"; do
             test -f "$installer" || {
