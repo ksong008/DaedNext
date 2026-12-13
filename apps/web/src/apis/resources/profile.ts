@@ -163,6 +163,7 @@ export function useEnsureDefaultResourcesMutation() {
         defaultDNSID: string
         defaultGroupID: string
         mode: string
+        changed?: boolean
       }>('/user/me/default-resources', {
         configName,
         global,
@@ -178,8 +179,8 @@ export function useEnsureDefaultResourcesMutation() {
 
       return ensured
     },
-    onSuccess: () => {
-      void invalidateDefaultResourceSetup(queryClient)
+    onSuccess: (result) => {
+      if (result.changed !== false) void invalidateDefaultResourceSetup(queryClient)
     },
   })
 }
