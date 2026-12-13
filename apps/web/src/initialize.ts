@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
-import { getInterfacesRequest, useEnsureDefaultResourcesMutation } from '~/apis'
+import { useEnsureDefaultResourcesMutation } from '~/apis'
+import { interfacesQueryOptions } from '~/apis/resources/system'
 import {
   DEFAULT_CONFIG_NAME,
   DEFAULT_CONFIG_WITH_LAN_INTERFACEs,
@@ -18,7 +20,7 @@ import { recommendedLanInterfaces } from '~/utils/interfaces'
 export function useInitialize() {
   const ensureDefaultResourcesMutation = useEnsureDefaultResourcesMutation()
   const apiClient = useAPIClient()
-  const getInterfaces = getInterfacesRequest(apiClient)
+  const queryClient = useQueryClient()
 
   return useCallback(async () => {
     // In mock mode, use mock default IDs directly
@@ -28,7 +30,8 @@ export function useInitialize() {
       return
     }
 
-    const lanInterfaces = recommendedLanInterfaces((await getInterfaces()).general.interfaces)
+    const interfaces = await queryClient.fetchQuery(interfacesQueryOptions(apiClient))
+    const lanInterfaces = recommendedLanInterfaces(interfaces)
 
     const { defaultConfigID, defaultDNSID, defaultGroupID, defaultRoutingID, mode } =
       await ensureDefaultResourcesMutation.mutateAsync({
@@ -43,5 +46,5 @@ export function useInitialize() {
 
     modeAtom.set(mode as MODE)
     defaultResourcesAtom.set({ defaultConfigID, defaultDNSID, defaultGroupID, defaultRoutingID })
-  }, [ensureDefaultResourcesMutation, getInterfaces])
+  }, [apiClient, ensureDefaultResourcesMutation, queryClient])
 }

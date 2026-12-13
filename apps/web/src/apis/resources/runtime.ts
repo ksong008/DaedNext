@@ -38,6 +38,7 @@ export function buildRuntimeEventsURL(endpointURL: string, windowSec: number, ma
   return buildEventStreamURL(endpointURL, '/events/runtime', {
     windowSec,
     maxPoints,
+    view: 'telemetry',
   }).toString()
 }
 
@@ -52,9 +53,10 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
   const endpointURL = useStore(endpointURLAtom)
   const token = useStore(tokenAtom)
   const [isStreamLive, setIsStreamLive] = useState(false)
+  const [needsRest, setNeedsRest] = useState(false)
   const subscriptionRef = useRef<EventStreamSubscription | null>(null)
-  const queryEnabled = pageVisible && (isMockMode() || !!token)
   const streamEnabled = pageVisible && !isMockMode() && !!token && typeof fetch !== 'undefined'
+  const queryEnabled = pageVisible && (isMockMode() || !!token) && (!streamEnabled || needsRest)
   const cacheScope = useMemo(() => trafficCacheScope(endpointURL, token), [endpointURL, token])
   const queryKey = useMemo(
     () => trafficOverviewQueryKey(cacheScope, windowSec, maxPoints),
@@ -82,7 +84,10 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
       if (promoteStream) {
         cursor.lastFreshEventAt.current = Date.now()
         cursor.freshEventStreak.current = Math.min(cursor.freshEventStreak.current + 1, 3)
-        if (cursor.freshEventStreak.current >= 2) setIsStreamLive(true)
+        if (cursor.freshEventStreak.current >= 2) {
+          setIsStreamLive(true)
+          setNeedsRest(false)
+        }
         cursor.reconnectAttemptedAt.current = null
       }
       return true
@@ -98,6 +103,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
     }
 
     setIsStreamLive(false)
+    setNeedsRest(false)
     cursor.lastFreshEventAt.current = Date.now()
     cursor.freshEventStreak.current = 0
     cursor.groupSelectionGeneration.current = null
@@ -108,6 +114,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         if (!markFresh(payload, true, 'snapshot')) return
         queryClient.setQueryData(queryKey, adaptRuntimeOverview(payload))
       } catch {
+        setNeedsRest(true)
         setIsStreamLive(false)
       }
     }
@@ -116,6 +123,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         const payload = JSON.parse(data) as RuntimeOverviewAPI
         const previous = queryClient.getQueryData<TrafficOverviewQueryData>(queryKey)
         if (!runtimeOverviewHasDeltaBaseline(previous, payload)) {
+          setNeedsRest(true)
           setIsStreamLive(false)
           return
         }
@@ -124,11 +132,13 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
           mergeRuntimeOverviewDelta(previousData, payload, windowSec, maxPoints),
         )
       } catch {
+        setNeedsRest(true)
         setIsStreamLive(false)
       }
     }
     const handleStreamError = () => {
       cursor.overview.needsStreamSnapshot = true
+      setNeedsRest(true)
       setIsStreamLive(false)
       cursor.freshEventStreak.current = 0
     }
@@ -169,6 +179,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         cursor.lastFreshEventAt.current > 0 ? Date.now() - cursor.lastFreshEventAt.current : Number.POSITIVE_INFINITY
       if (age > 3_000) {
         cursor.freshEventStreak.current = 0
+        setNeedsRest(true)
         setIsStreamLive(false)
       }
       if (age > 10_000 && cursor.reconnectAttemptedAt.current === null) {
@@ -208,7 +219,11 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
   return useQuery({
     queryKey,
     queryFn: async ({ signal }): Promise<TrafficOverviewQueryData> => {
-      const data = await apiClient.get<RuntimeOverviewAPI>('/runtime/overview', { windowSec, maxPoints }, { signal })
+      const data = await apiClient.get<RuntimeOverviewAPI>(
+        '/runtime/overview',
+        { windowSec, maxPoints, view: 'telemetry' },
+        { signal },
+      )
       signal.throwIfAborted()
       const adapted = adaptRuntimeOverview(data)
       if (markFresh(data, false, 'rest')) return adapted

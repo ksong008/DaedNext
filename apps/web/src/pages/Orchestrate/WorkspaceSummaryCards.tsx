@@ -728,7 +728,7 @@ export const WorkspaceSummaryCards = memo(
     testingLatencyProgress?: { completed: number; total: number } | null
   }) => {
     const { t } = useTranslation()
-    const geodataSettingsQuery = useGeodataSettingsQuery()
+    const geodataSettingsQuery = useGeodataSettingsQuery(false)
     const updateGeodataMutation = useUpdateGeodataMutation()
     const updateGeodataSourceMutation = useUpdateGeodataSourceMutation()
     const [updatingGeodataKind, setUpdatingGeodataKind] = useState<GeodataKind | null>(null)
@@ -855,10 +855,16 @@ export const WorkspaceSummaryCards = memo(
         setUpdatingGeodataKind(null)
       }
     }
-    const openGeodataSettings = (kind: GeodataKind) => {
+    const openGeodataSettings = async (kind: GeodataKind) => {
+      const { data, isError } = await geodataSettingsQuery.refetch()
+      const source = data?.[kind]
+      if (isError || !source) {
+        toast.error(t('error'))
+        return
+      }
       setGeodataSettingsKind(kind)
-      setGeodataSourceUrl(geodataSettingsQuery.data?.[kind]?.url ?? '')
-      setGeodataSourceUseProxy(geodataSettingsQuery.data?.[kind]?.useProxy ?? false)
+      setGeodataSourceUrl(source.url)
+      setGeodataSourceUseProxy(source.useProxy ?? false)
       setGeodataSourceError(undefined)
     }
     const closeGeodataSettings = () => {
@@ -949,8 +955,8 @@ export const WorkspaceSummaryCards = memo(
                 updateLabel={t('workspaceSummary.updateGeosite')}
                 updating={updatingGeodataKind === 'geosite'}
                 disabled={updateGeodataMutation.isPending}
-                settingsDisabled={geodataSettingsQuery.isPending}
-                onOpenSettings={openGeodataSettings}
+                settingsDisabled={geodataSettingsQuery.isFetching}
+                onOpenSettings={(kind) => void openGeodataSettings(kind)}
                 onUpdate={updateGeodata}
               />
               <SummaryGeodataCard
@@ -964,8 +970,8 @@ export const WorkspaceSummaryCards = memo(
                 updateLabel={t('workspaceSummary.updateGeoip')}
                 updating={updatingGeodataKind === 'geoip'}
                 disabled={updateGeodataMutation.isPending}
-                settingsDisabled={geodataSettingsQuery.isPending}
-                onOpenSettings={openGeodataSettings}
+                settingsDisabled={geodataSettingsQuery.isFetching}
+                onOpenSettings={(kind) => void openGeodataSettings(kind)}
                 onUpdate={updateGeodata}
               />
             </div>

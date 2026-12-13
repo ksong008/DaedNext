@@ -61,15 +61,15 @@ export function useGeodataQuery() {
   })
 }
 
-export function useGeodataSettingsQuery() {
+export function useGeodataSettingsQuery(enabled = true) {
   const apiClient = useAPIClient()
-  const enabled = useAuthenticatedQueryEnabled()
+  const queryEnabled = useAuthenticatedQueryEnabled(enabled)
 
   return useQuery({
     queryKey: webQueryKeys.geodata.settings(),
     queryFn: async ({ signal }): Promise<GeodataSettingsView> =>
       apiClient.get<GeodataSettingsAPI>('/geodata/settings', undefined, { signal }),
-    enabled,
+    enabled: queryEnabled,
     staleTime: Infinity,
     gcTime: Infinity,
   })
