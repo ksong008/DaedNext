@@ -94,6 +94,9 @@ export function V2rayForm({ onLinkGeneration, initialValues, actionsPortal }: No
   const isCustomAlpn = formValues.alpn !== '' && !COMMON_ALPN_OPTIONS.some((option) => option.value === formValues.alpn)
   const alpnSelectValue = isCustomAlpn ? '__custom__' : formValues.alpn || undefined
   const vlessEncryption = parseVlessEncryptionAccount(formValues.vlessEncryption)
+  const network = formValues.net ?? 'tcp'
+  const security = formValues.tls ?? 'none'
+  const flow = formValues.flow ?? 'none'
   const currentNetworkOptions = networkOptions(formValues.protocol || 'vmess').filter(
     (option) =>
       formValues.protocol !== 'vless' ||
@@ -107,11 +110,9 @@ export function V2rayForm({ onLinkGeneration, initialValues, actionsPortal }: No
     !supportsVlessEncryptionNetwork(formValues.net || 'tcp')
   const supportsFlow =
     formValues.protocol === 'vless' &&
-    (formValues.net === 'tcp' ||
-      (vlessEncryption.enabled && ['ws', 'httpupgrade', 'grpc', 'xhttp'].includes(formValues.net)))
+    (network === 'tcp' || (vlessEncryption.enabled && ['ws', 'httpupgrade', 'grpc', 'xhttp'].includes(network)))
   const supportsMux =
-    formValues.protocol === 'vless' &&
-    supportsVlessMux(formValues.net, formValues.tls, formValues.flow, vlessEncryption.enabled)
+    formValues.protocol === 'vless' && supportsVlessMux(network, security, flow, vlessEncryption.enabled)
   const pathLabel =
     formValues.net === 'xdrive'
       ? 'Storage folder'
@@ -138,13 +139,13 @@ export function V2rayForm({ onLinkGeneration, initialValues, actionsPortal }: No
     }
   }
 
-  const setNetwork = (net: V2rayFormValues['net']) => {
+  const setNetwork = (net: NonNullable<V2rayFormValues['net']>) => {
     setValue('net', net)
     if (net !== 'tcp') {
       if (!vlessEncryption.enabled || !['ws', 'httpupgrade', 'grpc', 'xhttp'].includes(net)) setValue('flow', 'none')
       setValue('type', 'none')
     }
-    if (!supportsVlessMux(net, formValues.tls, formValues.flow, vlessEncryption.enabled)) setValue('mux', false)
+    if (!supportsVlessMux(net, security, flow, vlessEncryption.enabled)) setValue('mux', false)
     if (net === 'hysteria') {
       setValue('tls', 'tls')
       setValue('alpn', 'h3')
@@ -177,7 +178,7 @@ export function V2rayForm({ onLinkGeneration, initialValues, actionsPortal }: No
   const setVlessEncryption = (changes: Partial<typeof vlessEncryption>) => {
     setValue('vlessEncryption', buildVlessEncryptionAccount({ ...vlessEncryption, ...changes }))
     if (changes.enabled === false && (formValues.net !== 'tcp' || formValues.tls === 'none')) setValue('flow', 'none')
-    if (changes.enabled === false && !supportsVlessMux(formValues.net, formValues.tls, formValues.flow, false)) {
+    if (changes.enabled === false && !supportsVlessMux(network, security, flow, false)) {
       setValue('mux', false)
     }
   }
@@ -374,9 +375,9 @@ export function V2rayForm({ onLinkGeneration, initialValues, actionsPortal }: No
           ]}
           value={formValues.flow}
           onChange={(val) => {
-            const flow = (val || 'none') as V2rayFormValues['flow']
-            setValue('flow', flow)
-            if (!supportsVlessMux(formValues.net, formValues.tls, flow, vlessEncryption.enabled)) setValue('mux', false)
+            const nextFlow = (val || 'none') as NonNullable<V2rayFormValues['flow']>
+            setValue('flow', nextFlow)
+            if (!supportsVlessMux(network, security, nextFlow, vlessEncryption.enabled)) setValue('mux', false)
           }}
         />
       )}
@@ -452,7 +453,7 @@ export function V2rayForm({ onLinkGeneration, initialValues, actionsPortal }: No
         data={currentNetworkOptions}
         value={formValues.net}
         onChange={(val) => {
-          const net = (val || 'tcp') as V2rayFormValues['net']
+          const net = (val || 'tcp') as NonNullable<V2rayFormValues['net']>
           setNetwork(net)
         }}
       />
