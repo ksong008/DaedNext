@@ -129,7 +129,7 @@ export function useGeneralStateQuery() {
   return useQuery({
     queryKey: webQueryKeys.general.state(),
     queryFn: async ({ signal }): Promise<GeneralStateView> => {
-      const state = await apiClient.get<GeneralStateAPI>('/general/state', undefined, { signal })
+      const state = await apiClient.get<GeneralStateAPI>('/general/state', { view: 'telemetry' }, { signal })
       return adaptGeneralStateView(state)
     },
     enabled,
