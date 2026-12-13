@@ -51,7 +51,7 @@ const v2rayFormSchema = v2rayProtocolSchema
 
 type V2rayFormValues = z.infer<typeof v2rayFormSchema>
 
-export const v2rayProtocol: ProtocolConfig<V2rayFormValues> = {
+export const v2rayProtocol = {
   id: 'v2ray',
   label: 'V2RAY',
   schema: v2rayFormSchema,
@@ -62,7 +62,7 @@ export const v2rayProtocol: ProtocolConfig<V2rayFormValues> = {
   generateLink: generateV2rayLink,
   parseLink: parseV2rayUrl,
   FormComponent: V2rayForm,
-}
+} satisfies ProtocolConfig<V2rayFormValues>
 
 // ============================================================================
 // Shadowsocks Protocol
