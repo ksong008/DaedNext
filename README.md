@@ -75,6 +75,22 @@ Once daed is running, open the dashboard at:
 http://localhost:2023
 ```
 
+### DNS Cache Settings
+
+Open **DNS**, edit the selected DNS configuration, and choose **Simple Mode**.
+The two cache settings are above the upstream server list.
+
+- **Positive cache TTL (seconds)** (`cache_ttl`) sets the cache lifetime for
+  positive answers. The default `0` follows the upstream TTL. Per-domain TTL
+  settings take precedence.
+- **Stale fallback window (seconds)** (`stale_retention`) allows reuse of an
+  expired positive answer when an upstream query fails, for example when it
+  times out. The default `0` disables fallback.
+
+For example, use `3600` and `30` for a one-hour cache lifetime and a 30-second
+fallback window after expiry. Save the configuration and click **Reload** in the
+header to apply it.
+
 ## Docker Deployment
 
 Prebuilt images are published under:
