@@ -3,6 +3,13 @@ import type { DNSConfig, DNSPreservedLines, RoutingRule, Upstream } from './type
 const UPSTREAM_LINE_RE = /^([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|(\S+))\s*$/
 const WORD_CHARACTER_RE = /[\w.-]/
 const WHITESPACE_CHARACTER_RE = /\s/
+const MAX_DNS_CACHE_SECONDS = 0xFFFFFFFF
+const DNS_REMAINDER_TOKEN_RE = /#[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[{}:]|[^\s{}:'"#]+/g
+const DECIMAL_SECONDS_RE = /^\d+$/
+const QUOTED_VALUE_RE = /^(["'])(.*)\1$/
+const LEADING_PLUS_RE = /^\+/
+const BASE_ZERO_INTEGER_RE = /^(?:0x[0-9a-f]+|0o[0-7]+|0b[01]+|0[0-7]*|[1-9]\d*)$/i
+const LEGACY_OCTAL_RE = /^0[0-7]+$/
 
 const generateId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
@@ -211,6 +218,49 @@ function appendPreservedLines(lines: readonly string[], indentation: string): st
   return lines.map((line) => `${indentation}${line.trim()}\n`).join('')
 }
 
+export function parseCacheDurationInput(value: string): number | undefined | null {
+  if (value === '') return undefined
+  if (!DECIMAL_SECONDS_RE.test(value)) return null
+  const seconds = Number(value)
+  return seconds <= MAX_DNS_CACHE_SECONDS ? seconds : null
+}
+
+function parseCacheDurationDirective(setting: string, value: string): number {
+  const raw = value.replace(QUOTED_VALUE_RE, '$2').replace(LEADING_PLUS_RE, '')
+  if (BASE_ZERO_INTEGER_RE.test(raw)) {
+    const seconds = LEGACY_OCTAL_RE.test(raw) ? Number.parseInt(raw, 8) : Number(raw)
+    if (seconds <= MAX_DNS_CACHE_SECONDS) return seconds
+  }
+
+  throw new Error(`${setting} must be a whole number of seconds between 0 and ${MAX_DNS_CACHE_SECONDS}`)
+}
+
+function parseDNSRemainder(source: string): Pick<DNSConfig, 'cacheTtl' | 'staleRetention' | 'others'> {
+  const tokens = [...source.matchAll(DNS_REMAINDER_TOKEN_RE)].filter(([token]) => !token.startsWith('#'))
+  const parsed: Pick<DNSConfig, 'cacheTtl' | 'staleRetention' | 'others'> = { others: '' }
+  let depth = 0
+  let keptFrom = 0
+
+  for (let index = 0; index < tokens.length; index++) {
+    const [token] = tokens[index]
+    if (token === '{') depth++
+    if (token === '}') depth--
+    if (depth !== 0 || (token !== 'cache_ttl' && token !== 'stale_retention')) continue
+
+    if (tokens[index + 1]?.[0] !== ':') continue
+    const value = tokens[index + 2]
+    if (!value) throw new Error(`${token} is missing its duration`)
+    const setting = token === 'cache_ttl' ? 'cacheTtl' : 'staleRetention'
+    parsed[setting] = parseCacheDurationDirective(token, value[0])
+    parsed.others += source.slice(keptFrom, tokens[index].index)
+    keptFrom = value.index + value[0].length
+    index += 2
+  }
+
+  parsed.others = (parsed.others + source.slice(keptFrom)).trim()
+  return parsed
+}
+
 export function parseDNSConfig(config: string): DNSConfig {
   const upstreams: Upstream[] = []
   const requestRules: RoutingRule[] = []
@@ -257,12 +307,20 @@ export function parseDNSConfig(config: string): DNSConfig {
     others = others.replace(routingBlock.full, '')
   }
 
-  return { upstreams, requestRules, responseRules, others: others.trim(), wrappedInDNSBlock, preserved }
+  return { upstreams, requestRules, responseRules, ...parseDNSRemainder(others), wrappedInDNSBlock, preserved }
 }
 
 export function generateDNSConfig(config: DNSConfig): string {
   let result = ''
   const preserved = config.preserved ?? { upstream: [], routing: [], request: [], response: [] }
+
+  if (config.cacheTtl !== undefined) {
+    result += `cache_ttl: ${config.cacheTtl}\n`
+  }
+  if (config.staleRetention !== undefined) {
+    result += `stale_retention: ${config.staleRetention}\n`
+  }
+  if (result) result += '\n'
 
   if (config.others) {
     result += `${config.others.trim()}\n\n`

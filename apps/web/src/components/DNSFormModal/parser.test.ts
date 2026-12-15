@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { generateDNSConfig, parseDNSConfig } from './parser'
+import { generateDNSConfig, parseCacheDurationInput, parseDNSConfig } from './parser'
 
 describe('dns form parser', () => {
   it('preserves an outer dns block when switching through simple mode', () => {
@@ -22,6 +22,42 @@ dns {
 
     expect(parsed.wrappedInDNSBlock).toBe(false)
     expect(generateDNSConfig(parsed)).not.toMatch(/^dns\s*\{/)
+  })
+
+  it('roundtrips cache durations, comments and nested domain overrides', () => {
+    const parsed = parseDNSConfig(`
+dns {
+  cache_ttl: 0x12c stale_retention: 30 # keep cache note
+  fixed_domain_ttl {
+    cache_ttl: 10
+    example.org: 0
+  }
+}
+`)
+    expect(parsed.cacheTtl).toBe(300)
+    expect(parsed.staleRetention).toBe(30)
+    expect(parsed.others).toContain('cache_ttl: 10')
+    expect(parsed.others).toContain('# keep cache note')
+
+    const text = generateDNSConfig({ ...parsed, cacheTtl: 600, staleRetention: 0 })
+    expect(text).toContain('cache_ttl: 600')
+    expect(text).toContain('stale_retention: 0')
+    expect(parseDNSConfig(text)).toEqual({ ...parsed, cacheTtl: 600, staleRetention: 0 })
+
+    const cleared = generateDNSConfig({ ...parsed, cacheTtl: undefined, staleRetention: undefined })
+    expect(parseDNSConfig(cleared).cacheTtl).toBeUndefined()
+    expect(parseDNSConfig(cleared).staleRetention).toBeUndefined()
+    expect(cleared).toContain('cache_ttl: 10')
+  })
+
+  it('validates cache durations as unsigned integer seconds', () => {
+    expect(parseCacheDurationInput('')).toBeUndefined()
+    expect(parseCacheDurationInput('030')).toBe(30)
+    expect(parseCacheDurationInput('4294967295')).toBe(4294967295)
+    for (const value of ['-1', '1.5', '4294967296', '30s']) {
+      expect(parseCacheDurationInput(value)).toBeNull()
+      expect(() => parseDNSConfig(`cache_ttl: ${value}`)).toThrow('cache_ttl')
+    }
   })
 
   it('roundtrips encrypted upstreams and resident response routing matchers', () => {

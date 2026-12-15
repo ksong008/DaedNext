@@ -1,3 +1,4 @@
+import type { DNSFormValues } from './validation'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -35,12 +36,13 @@ export function DNSFormModal({ opened, onClose, title, initialValues, handleSubm
   const [validationErrors, setValidationErrors] = useState<DNSFormDisplayErrors>({})
   const submitInFlightRef = useRef(false)
 
-  const getValuesRef = useRef<(() => { name: string; text: string }) | null>(null)
+  const getValuesRef = useRef<(() => DNSFormValues | null) | null>(null)
 
   const onSubmit = async () => {
     if (!getValuesRef.current || submitInFlightRef.current) return
 
     const values = getValuesRef.current()
+    if (!values) return
     const errors = validateDNSFormValues(values)
     if (errors.name || errors.text) {
       setValidationErrors({
