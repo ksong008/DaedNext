@@ -18,6 +18,8 @@ export interface DNSPreservedLines {
 }
 
 export interface DNSConfig {
+  cacheTtl?: number
+  staleRetention?: number
   upstreams: Upstream[]
   requestRules: RoutingRule[]
   responseRules: RoutingRule[]

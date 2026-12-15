@@ -1,4 +1,5 @@
 import type { DNSConfig } from './types'
+import type { DNSFormValues } from './validation'
 import { AlertCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -15,13 +16,16 @@ import {
   updateDNSFormDocumentFromCode,
   updateDNSFormDocumentFromSimple,
 } from './document'
+import { parseCacheDurationInput } from './parser'
 import { RoutingList } from './RoutingList'
 import { UpstreamList } from './UpstreamList'
+
+type CacheDurationField = 'cacheTtl' | 'staleRetention'
 
 interface Props {
   initialName?: string
   initialConfig?: string
-  bindGetValues: (fn: () => { name: string; text: string }) => void
+  bindGetValues: (fn: () => DNSFormValues | null) => void
   opened?: boolean
   validationErrors?: { name?: string; text?: string }
   onFieldChange?: (field: 'name' | 'text') => void
@@ -43,6 +47,9 @@ export function DNSForm({
   const [document, setDocument] = useState(() => initialDocument.document)
   const [modeError, setModeError] = useState<Error | null>(() => initialDocument.error ?? null)
   const { parsed: parsedConfig, text: configStr } = document
+  const [invalidCacheInput, setInvalidCacheInput] = useState<Partial<Record<CacheDurationField, string>>>({})
+  const invalidCacheDuration =
+    invalidCacheInput.cacheTtl !== undefined || invalidCacheInput.staleRetention !== undefined
 
   const setParsedConfig = (parsed: DNSConfig) => {
     setDocument(updateDNSFormDocumentFromSimple(parsed))
@@ -50,15 +57,21 @@ export function DNSForm({
     onFieldChange?.('text')
   }
 
+  const changeCacheDuration = (field: CacheDurationField, value: string) => {
+    const seconds = parseCacheDurationInput(value)
+    setInvalidCacheInput((previous) => ({ ...previous, [field]: seconds === null ? value : undefined }))
+    if (seconds !== null) setParsedConfig({ ...parsedConfig, [field]: seconds })
+  }
+
   // Expose values getter
   useEffect(() => {
     bindGetValues(() => {
-      return { name, text: document.text }
+      return mode === 'simple' && invalidCacheDuration ? null : { name, text: document.text }
     })
-  }, [bindGetValues, document.text, name])
+  }, [bindGetValues, document.text, invalidCacheDuration, mode, name])
 
   const handleModeChange = (newMode: 'simple' | 'code') => {
-    if (newMode === mode) return
+    if (newMode === mode || (mode === 'simple' && invalidCacheDuration)) return
     if (mode === 'code' && newMode === 'simple') {
       const synchronized = updateDNSFormDocumentFromCode(document)
       if (!synchronized.ok) {
@@ -103,6 +116,26 @@ export function DNSForm({
         </TabsList>
 
         <TabsContent value="simple" className="space-y-8 pt-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label={t('dnsConfig.cacheTtl')}
+              description={t('dnsConfig.cacheTtlDescription')}
+              inputMode="numeric"
+              placeholder="0"
+              value={invalidCacheInput.cacheTtl ?? parsedConfig.cacheTtl ?? ''}
+              onChange={(event) => changeCacheDuration('cacheTtl', event.target.value)}
+              error={invalidCacheInput.cacheTtl !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
+            />
+            <Input
+              label={t('dnsConfig.staleRetention')}
+              description={t('dnsConfig.staleRetentionDescription')}
+              inputMode="numeric"
+              placeholder="0"
+              value={invalidCacheInput.staleRetention ?? parsedConfig.staleRetention ?? ''}
+              onChange={(event) => changeCacheDuration('staleRetention', event.target.value)}
+              error={invalidCacheInput.staleRetention !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
+            />
+          </div>
           <UpstreamList
             upstreams={parsedConfig.upstreams}
             onChange={(upstreams) => setParsedConfig({ ...parsedConfig, upstreams })}
