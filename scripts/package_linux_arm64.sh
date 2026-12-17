@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_WEB_DIR="${PACKAGE_WEB_DIR:-$ROOT_DIR/dist}"
 PACKAGE_GEODATA_DIR="${PACKAGE_GEODATA_DIR:-$ROOT_DIR/build/package-sources/geodata}"
 DAENEXT_ROOT="${DAENEXT_ROOT:-$(
-  for directory in "$ROOT_DIR/DaeNext" "$ROOT_DIR/../DaeNext" "$ROOT_DIR/../../DaeNext"; do
+  for directory in "$ROOT_DIR/DaeNext" "$ROOT_DIR/../DaeNext-boringssl" "$ROOT_DIR/../../DaeNext-boringssl" "$ROOT_DIR/../DaeNext" "$ROOT_DIR/../../DaeNext"; do
     if [ -f "$directory/Cargo.toml" ]; then
       cd "$directory" && pwd
       break
@@ -49,7 +49,7 @@ build_daed() {
     CC_aarch64_unknown_linux_gnu="${CC_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-gcc}" \
     CXX_aarch64_unknown_linux_gnu="${CXX_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-g++}" \
     AR_aarch64_unknown_linux_gnu="${AR_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-ar}" \
-    RUSTFLAGS="${RUSTFLAGS:--C target-feature=+crt-static -C target-cpu=generic}" \
+    RUSTFLAGS="${RUSTFLAGS:--C target-cpu=generic}" \
       make daed-rust-native DAED_SKIP_WEB_BUILD=1 \
         RUST_WORKSPACE="$DAENEXT_ROOT" RUST_TARGET_DIR="$TARGET_DIR" RUST_TARGET="$RUST_TARGET" \
         OUTPUT="$OUT_DIR/daed" VERSION="${DAED_VERSION:-$PACKAGE_VERSION-rb$PACKAGE_RELEASE}" \
@@ -64,6 +64,7 @@ package_linux() {
   local rpm_package="$OUT_DIR/installer-daed-linux-arm64.rpm"
 
   require_file "$binary"
+  bash "$ROOT_DIR/scripts/check_static_pie.sh" "$binary" || return 1
   require_file "$PACKAGE_GEODATA_DIR/geoip.dat"
   require_file "$PACKAGE_GEODATA_DIR/geosite.dat"
   require_file "$ROOT_DIR/install/daed.service"

@@ -112,7 +112,9 @@ def main():
     sources = ui / "build/package-sources"
     core = args.core_dir or os.environ.get("RUST_WORKSPACE") or os.environ.get("DAENEXT_ROOT")
     if not core:
-        core = next((p for p in [ui / "DaeNext", ui.parent / "DaeNext", ui.parent.parent / "DaeNext"]
+        core = next((p for p in [ui / "DaeNext", ui.parent / "DaeNext-boringssl",
+                                   ui.parent.parent / "DaeNext-boringssl", ui.parent / "DaeNext",
+                                   ui.parent.parent / "DaeNext"]
                      if (p / "Cargo.toml").is_file()), None)
     if not core:
         raise ValueError("set RUST_WORKSPACE to the DaeNext source checkout")
@@ -128,6 +130,7 @@ def main():
     binaries = {}
     for flavor in ["linux-x86_64-v2", "linux-x86_64-v3", "linux-arm64"]:
         binary = args.release_dir.resolve() / "binaries" / f"daed-{flavor}"
+        subprocess.run(["bash", ui / "scripts/check_static_pie.sh", binary], check=True)
         runner = [os.environ.get("QEMU_AARCH64", "qemu-aarch64")] if flavor == "linux-arm64" else []
         line = output([*runner, str(binary), "--version"])
         validate_identity(line, {

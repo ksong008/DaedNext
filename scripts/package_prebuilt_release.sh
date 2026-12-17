@@ -56,13 +56,13 @@ python3 "$REPO_DIR/scripts/check_prebuilt_release.py" --release-dir "$PACKAGE_WO
   mkdir -p "$OUT_DIR"
   source "$REPO_DIR/scripts/package_openwrt_arm64.sh"
   for level in v2 v3; do
-    STRIP_TOOL=strip build_rootfs "$PACKAGE_WORK/binaries/daed-linux-x86_64-$level" "$OUT_DIR/rootfs-$level"
+    STRIP_TOOL=strip build_rootfs "$PACKAGE_WORK/binaries/daed-linux-x86_64-$level" "$OUT_DIR/rootfs-$level" x86_64
     build_ipk "$OUT_DIR/rootfs-$level" "$OUT_DIR/control-$level" \
       "$PACKAGE_DIR/daed_${PACKAGE_VERSION}-r${PACKAGE_RELEASE}_openwrt_x86_64-$level.ipk" x86_64
     build_apk "$OUT_DIR/rootfs-$level" "$OUT_DIR/scripts-$level" \
       "$PACKAGE_DIR/daed-${PACKAGE_VERSION}-r${PACKAGE_RELEASE}.openwrt-x86_64-$level.apk" x86_64
   done
-  build_rootfs "$PACKAGE_WORK/binaries/daed-linux-arm64" "$OUT_DIR/rootfs-arm64"
+  build_rootfs "$PACKAGE_WORK/binaries/daed-linux-arm64" "$OUT_DIR/rootfs-arm64" aarch64
   for arch in $OPENWRT_ARM64_PACKAGE_ARCHES; do
     build_ipk "$OUT_DIR/rootfs-arm64" "$OUT_DIR/control-$arch" \
       "$PACKAGE_DIR/daed_${PACKAGE_VERSION}-r${PACKAGE_RELEASE}_openwrt_$arch.ipk" "$arch"

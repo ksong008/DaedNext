@@ -5,7 +5,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_WEB_DIR="${PACKAGE_WEB_DIR:-$ROOT_DIR/dist}"
 PACKAGE_GEODATA_DIR="${PACKAGE_GEODATA_DIR:-$ROOT_DIR/build/package-sources/geodata}"
 DAENEXT_ROOT="${DAENEXT_ROOT:-$(
-  for directory in "$ROOT_DIR/DaeNext" "$ROOT_DIR/../DaeNext" "$ROOT_DIR/../../DaeNext"; do
+  for directory in "$ROOT_DIR/DaeNext" "$ROOT_DIR/../DaeNext-boringssl" "$ROOT_DIR/../../DaeNext-boringssl" "$ROOT_DIR/../DaeNext" "$ROOT_DIR/../../DaeNext"; do
     if [ -f "$directory/Cargo.toml" ]; then
       cd "$directory" && pwd
       break
@@ -60,7 +60,7 @@ build_daed() {
     CC_aarch64_unknown_linux_gnu="${CC_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-gcc}" \
     CXX_aarch64_unknown_linux_gnu="${CXX_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-g++}" \
     AR_aarch64_unknown_linux_gnu="${AR_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-ar}" \
-    RUSTFLAGS="${RUSTFLAGS:--C target-feature=+crt-static -C target-cpu=$CPU_TARGET}" \
+    RUSTFLAGS="${RUSTFLAGS:--C target-cpu=$CPU_TARGET}" \
       make daed-rust-native DAED_SKIP_WEB_BUILD=1 \
         RUST_WORKSPACE="$DAENEXT_ROOT" RUST_TARGET_DIR="$TARGET_DIR" RUST_TARGET="$RUST_TARGET" \
         OUTPUT="$OUT_DIR/daed" VERSION="${DAED_VERSION:-$PACKAGE_VERSION-rb$PACKAGE_RELEASE}" \
@@ -68,11 +68,36 @@ build_daed() {
   ) >"$BUILD_LOG" 2>&1
 }
 
+check_openwrt_binary() {
+  local binary="$1"
+  local arch="$2"
+  local machine elf
+  case "$arch" in
+    x86_64) machine="Advanced Micro Devices X86-64" ;;
+    aarch64) machine=AArch64 ;;
+    *) printf 'Unsupported OpenWrt executable architecture: %s\n' "$arch" >&2; return 1 ;;
+  esac
+
+  bash "$ROOT_DIR/scripts/check_static_pie.sh" "$binary" || return 1
+  if ! elf="$(LC_ALL=C readelf --wide --file-header -- "$binary")"; then
+    printf 'Cannot inspect OpenWrt ELF: %s\n' "$binary" >&2
+    return 1
+  fi
+  if [[ "$(sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p' <<< "$elf")" != "$machine" ]] ||
+     ! grep -Eq '^[[:space:]]*Entry point address:[[:space:]]*0x[[:xdigit:]]*[1-9a-fA-F][[:xdigit:]]*$' <<< "$elf" ||
+     ! grep -Eq '^[[:space:]]*Class:[[:space:]]+ELF64$' <<< "$elf" ||
+     ! grep -Eq '^[[:space:]]*Data:.*little endian$' <<< "$elf"; then
+    printf 'Expected a little-endian 64-bit OpenWrt executable for %s: %s\n' "$arch" "$binary" >&2
+    return 1
+  fi
+}
+
 build_rootfs() {
   local binary="$1"
   local rootfs="$2"
+  local arch="$3"
 
-  require_file "$binary"
+  check_openwrt_binary "$binary" "$arch" || return
   require_file "$PACKAGE_GEODATA_DIR/geoip.dat"
   require_file "$PACKAGE_GEODATA_DIR/geosite.dat"
   require_dir "$PACKAGE_WEB_DIR"
@@ -179,7 +204,7 @@ main() {
 
   build_daed
   local rootfs="$OUT_DIR/rootfs"
-  build_rootfs "$OUT_DIR/daed" "$rootfs"
+  build_rootfs "$OUT_DIR/daed" "$rootfs" aarch64
 
   local package_arch
   for package_arch in $OPENWRT_ARM64_PACKAGE_ARCHES; do

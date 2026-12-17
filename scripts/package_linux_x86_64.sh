@@ -42,6 +42,7 @@ package_flavor() {
   local package_base="$OUT_DIR/installer-daed-$friendly_name"
 
   require_file "$binary"
+  bash "$ROOT_DIR/scripts/check_static_pie.sh" "$binary" || return 1
   require_file "$PACKAGE_GEODATA_DIR/geoip.dat"
   require_file "$PACKAGE_GEODATA_DIR/geosite.dat"
   require_file "$ROOT_DIR/install/daed.service"
