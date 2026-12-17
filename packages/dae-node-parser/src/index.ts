@@ -1,5 +1,7 @@
 // Generators
 export { generateAnytlsURL, generateHysteria2URL, generateMasqueURL, generateURL } from './generator'
+export type { MieruConfig } from './mieru'
+export { generateMieruURL, isValidMieruCredential, isValidMieruHost, parseMieruUrl } from './mieru'
 
 // Parsers
 export {

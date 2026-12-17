@@ -13,6 +13,7 @@ import type {
 } from './types'
 
 import { Base64 } from 'js-base64'
+import { parseMieruUrl } from './mieru'
 
 const TRAILING_SLASH_PATTERN = /\/$/
 const BASE64_CONTENT_PATTERN = /^[-\w+/]+={0,2}$/
@@ -1067,6 +1068,7 @@ export function parseNodeUrl(
   | { type: 'hysteria2'; data: ReturnType<typeof parseHysteria2Url> }
   | { type: 'anytls'; data: ReturnType<typeof parseAnytlsUrl> }
   | { type: 'masque'; data: ReturnType<typeof parseMasqueUrl> }
+  | { type: 'mieru'; data: ReturnType<typeof parseMieruUrl> }
   | { type: 'v2ray'; data: ReturnType<typeof parseV2rayUrl> }
   | null {
   const trimmedUrl = url.trim()
@@ -1119,6 +1121,11 @@ export function parseNodeUrl(
   if (trimmedUrl.startsWith('masque://')) {
     const data = parseMasqueUrl(trimmedUrl)
     return data ? { type: 'masque', data } : null
+  }
+
+  if (trimmedUrl.startsWith('mierus://')) {
+    const data = parseMieruUrl(trimmedUrl)
+    return data ? { type: 'mieru', data } : null
   }
 
   if (trimmedUrl.startsWith('vmess://') || trimmedUrl.startsWith('vless://')) {

@@ -1,3 +1,5 @@
+import type { MieruConfig } from './mieru'
+
 /**
  * Supported proxy protocol types
  */
@@ -13,6 +15,7 @@ export type ProxyProtocol =
   | 'juicity'
   | 'hysteria2'
   | 'anytls'
+  | 'mierus'
   | 'masque'
   | 'vmess'
   | 'vless'
@@ -300,5 +303,6 @@ export type ParseResult =
   | { type: 'juicity'; data: Partial<JuicityConfig> }
   | { type: 'hysteria2'; data: Partial<Hysteria2Config> }
   | { type: 'anytls'; data: Partial<AnytlsConfig> }
+  | { type: 'mieru'; data: MieruConfig }
   | { type: 'masque'; data: Partial<MasqueConfig> }
   | { type: 'v2ray'; data: Partial<V2rayConfig> & { protocol: 'vmess' | 'vless' } }
