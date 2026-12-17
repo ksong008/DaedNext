@@ -14,6 +14,7 @@ import { parseNodeUrl } from '@daeuniverse/dae-node-parser'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTagNodeMutation, useUpdateNodeMutation } from '../apis/index.ts'
+import { useNodeCapabilities } from '../apis/resources/nodes'
 import { AnyTLSForm } from './ConfigureNodeFormModal/AnyTLSForm.tsx'
 import { HTTPForm } from './ConfigureNodeFormModal/HTTPForm.tsx'
 import { Hysteria2Form } from './ConfigureNodeFormModal/Hysteria2Form.tsx'
@@ -83,6 +84,8 @@ function parseNode(link: string | undefined): { nodeType: NodeType; initialValue
 
 export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalProps) {
   const { t } = useTranslation()
+  const { inspect, describe } = useNodeCapabilities()
+  const [diagnosis, setDiagnosis] = useState('')
   const updateNodeMutation = useUpdateNodeMutation()
   const tagNodeMutation = useTagNodeMutation()
   const [actionsPortal, setActionsPortal] = useState<HTMLDivElement | null>(null)
@@ -113,6 +116,7 @@ export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalPr
     if (!opened || !node) return
 
     // Reset modal-local editing state whenever a different node enters the dialog.
+    setDiagnosis('')
     setCurrentTag(node.tag || '')
     setManualTab(null)
   }, [opened, node?.id, node?.tag])
@@ -145,6 +149,21 @@ export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalPr
       <ScrollableDialogContent size="lg">
         <ScrollableDialogHeader>
           <DialogTitle>{t('editNode')}</DialogTitle>
+          <button
+            type="button"
+            className="text-sm underline"
+            onClick={async () => {
+              const items = await inspect([node.link]).catch(() => [])
+              setDiagnosis(items[0] ? describe(items[0]) : t('nodeCheckUnavailable'))
+            }}
+          >
+            {t('nodeInspect')}
+          </button>
+          {diagnosis && (
+            <p role="status" className="text-muted-foreground text-sm">
+              {diagnosis}
+            </p>
+          )}
         </ScrollableDialogHeader>
         <div className="flex-1 flex flex-col min-h-0">
           <ScrollableDialogBody className="flex-1 space-y-4">
