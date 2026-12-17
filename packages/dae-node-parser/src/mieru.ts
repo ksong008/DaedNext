@@ -5,6 +5,7 @@ export interface MieruConfig {
   password: string
   name?: string
   profile?: string
+  mtu?: number
 }
 
 const encoder = new TextEncoder()
@@ -36,6 +37,10 @@ export function isValidMieruHost(host: string): boolean {
   }
 }
 
+export function isValidMieruMtu(mtu: number): boolean {
+  return mtu === 0 || (Number.isInteger(mtu) && mtu >= 1280 && mtu <= 1500)
+}
+
 export function parseMieruUrl(link: string): MieruConfig | null {
   try {
     const url = new URL(link.trim())
@@ -44,13 +49,16 @@ export function parseMieruUrl(link: string): MieruConfig | null {
     const password = decode(url.password)
     if (!isValidMieruCredential(username) || !isValidMieruCredential(password)) return null
 
+    const mtus = url.searchParams.getAll('mtu')
+    const mtu = mtus.length ? Number(mtus[0]) : undefined
+    if (mtu !== undefined && (mtus.length !== 1 || !/^\d+$/.test(mtus[0]) || !isValidMieruMtu(mtu))) return null
     const ports = url.searchParams.getAll('port')
     const port = Number(ports[0])
     if (ports.length !== 1 || !portNumber.test(ports[0]) || port < 1 || port > 65535) return null
     const protocols = url.searchParams.getAll('protocol')
     if (protocols.length !== 1 || protocols[0] !== 'TCP') return null
     for (const [key, value] of url.searchParams) {
-      if (key === 'port' || key === 'protocol' || key === 'profile') continue
+      if (key === 'port' || key === 'protocol' || key === 'profile' || key === 'mtu') continue
       if (key === 'multiplexing' && (value === 'MULTIPLEXING_OFF' || value === 'MULTIPLEXING_DEFAULT')) continue
       if (key === 'handshake-mode' && (value === 'HANDSHAKE_STANDARD' || value === 'HANDSHAKE_DEFAULT')) continue
       return null
@@ -59,6 +67,7 @@ export function parseMieruUrl(link: string): MieruConfig | null {
     return {
       host,
       port,
+      ...(mtu === undefined ? {} : { mtu }),
       username,
       password,
       profile: url.searchParams.get('profile') ?? 'default',
@@ -69,13 +78,17 @@ export function parseMieruUrl(link: string): MieruConfig | null {
   }
 }
 
-export function generateMieruURL({ host, port, username, password, name, profile }: MieruConfig): string {
+export function generateMieruURL({ host, port, username, password, name, profile, mtu }: MieruConfig): string {
   const query = new URLSearchParams({
     profile: profile ?? 'default',
     port: String(port),
     protocol: 'TCP',
     multiplexing: 'MULTIPLEXING_OFF',
   })
+  if (mtu !== undefined) {
+    if (!isValidMieruMtu(mtu)) throw new RangeError('Invalid Mieru MTU')
+    query.set('mtu', String(mtu))
+  }
   const fragment = name ? `#${encodeURIComponent(name)}` : ''
   return `mierus://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${formatMieruHost(host)}?${query}${fragment}`
 }

@@ -21,6 +21,19 @@ describe('parsing Mieru share links', () => {
     expect(parseNodeUrl(link)).toEqual({ type: 'mieru', data: { ...parsed, port: 443 } })
   })
 
+  it.each([0, 1280, 1400, 1500])('keeps MTU %i when editing an official profile', (mtu) => {
+    const link = 'mierus://u:p@proxy.example?handshake-mode=HANDSHAKE_STANDARD&mtu=' + mtu
+      + '&multiplexing=MULTIPLEXING_OFF&port=30775&profile=default&protocol=TCP'
+    const parsed = parseMieruUrl('  ' + link + '\n')!
+    expect(parsed.mtu).toBe(mtu)
+    expect(parseMieruUrl(generateMieruURL({ ...parsed, port: 443 }))?.mtu).toBe(mtu)
+    expect(generateMieruURL({ ...parsed, mtu: undefined })).not.toContain('mtu=')
+  })
+
+  it.each(['', '-1', '1279', '1501', '14e2', '1400.0', '1400&mtu=0'])('rejects invalid mtu=%s', (mtu) => {
+    expect(parseNodeUrl(shareLink.replace('profile=', 'mtu=' + mtu + '&profile='))).toBeNull()
+  })
+
   it.each([
     'mieru://config',
     'mierus://user:pass@example.com:443?protocol=TCP',
