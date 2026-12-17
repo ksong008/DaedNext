@@ -160,6 +160,7 @@
     "dtlsObfuscation": "伪装为 DTLS1.2 数据包",
     "forceTLS": "强制开启 TLS",
     "host": "主机地址",
+    "mieruTransportHint": "TCP 载体可转发 TCP 和 UDP 流量。客户端使用标准握手，关闭连接复用。",
     "hostObfuscation": "域名 (host)",
     "httpObfuscation": "伪装为 HTTP",
     "name": "名字",

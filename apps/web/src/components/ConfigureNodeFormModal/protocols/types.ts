@@ -60,6 +60,7 @@ export interface ProtocolConfig<TFormValues extends FieldValues = FieldValues> {
   id: string
   /** Display name for the tab */
   label: string
+  description?: string
   /** Zod schema for form validation */
   schema: ZodType<TFormValues>
   /** Default form values */

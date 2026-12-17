@@ -42,7 +42,7 @@ subscription {
 
 Nodes defined here will be merged as a part of the global node pool.
 
-**Supported protocols:** socks5, http, https, ss, ssr, vmess, vless, trojan, tuic, juicity, hysteria2, hysteria
+**Supported protocols:** socks5, http, https, ss, ssr, vmess, vless, trojan, tuic, juicity, hysteria2, hysteria, mierus
 
 Full support list: https://github.com/daeuniverse/dae/blob/main/docs/en/proxy-protocols.md
 
@@ -54,6 +54,7 @@ node {
   node1: 'vmess://...'
   chains: 'tuic://... -> vmess://...'  # Node chaining
   hysteria2: 'hysteria2://password@server:port/?sni=domain'
+  mieru: 'mierus://user:password@server?port=30775&protocol=TCP&multiplexing=MULTIPLEXING_OFF'
 }
 \`\`\``,
 
