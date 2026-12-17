@@ -160,7 +160,7 @@
     "dtlsObfuscation": "Obfuscated as DTLS1.2 Packets",
     "forceTLS": "Enforce TLS",
     "host": "Host",
-    "mieruTransportHint": "TCP carries both TCP and UDP traffic. This client uses the standard handshake with multiplexing off.",
+    "mieruTransportHint": "TCP carries both TCP and UDP traffic. This client uses the standard handshake with multiplexing off. Leave MTU blank or enter 0 or 1280–1500. The link keeps this setting. It does not affect TCP framing.",
     "hostObfuscation": "Host",
     "httpObfuscation": "Obfuscated as HTTP",
     "name": "Name",
