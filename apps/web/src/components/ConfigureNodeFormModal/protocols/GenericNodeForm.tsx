@@ -60,8 +60,9 @@ function FormField({
           withAsterisk={field.required}
           min={field.min}
           max={field.max}
-          value={(value as number) ?? 0}
-          onChange={(val) => setValue(field.name, Number(val))}
+          placeholder={field.placeholder}
+          value={(value as number) ?? (field.required ? 0 : '')}
+          onChange={(val) => setValue(field.name, val === '' && !field.required ? undefined : Number(val))}
         />
       )
 
