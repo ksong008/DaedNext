@@ -175,10 +175,16 @@ pnpm install
 make RUST_WORKSPACE=../DaeNext
 ```
 
-The Makefile auto-detects `./DaeNext`, `../DaeNext`, or `../../DaeNext`. Use
+Make checks `./DaeNext`, then nearby `DaeNext-boringssl` and `DaeNext` directories. Use
 `RUST_WORKSPACE=/path/to/DaeNext` when your checkout uses a different layout.
 
 ### Build Parameters
+
+The default Linux build produces a static PIE for every release target.
+Make passes an explicit Cargo target and appends the static PIE options to
+`RUSTFLAGS`, preserving the CPU baseline. GNU `readelf` checks the result before
+Make copies it to `OUTPUT`. See [cross compilation](docs/build.md#static-pie) for
+the toolchains used by the release jobs.
 
 The Makefile keeps the DaeNext Cargo default features enabled. Its default
 `RUST_FEATURES=native-ebpf` is additive, so a normal product build also includes
@@ -188,10 +194,10 @@ TCP-TLS and QUIC providers.
 | Make or environment parameter           | Default          | Meaning                                                                                                                 |
 | --------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `RUST_WORKSPACE`                        | auto-detected    | Path to the DaeNext Cargo workspace.                                                                                    |
-| `RUST_TARGET`                           | host target      | Rust target triple. Cross builds also require the matching Rust target, linker, C compiler, C++ compiler, and archiver. |
+| `RUST_TARGET`                           | Cargo or host    | Rust target triple. Cross builds also require the matching Rust target, linker, C compiler, C++ compiler, and archiver. |
 | `RUST_TARGET_DIR`                       | `DaeNext/target` | Cargo cache/output directory. Use a different directory for each target or CPU level when builds run concurrently.      |
 | `RUST_FEATURES`                         | `native-ebpf`    | Additional `dae-daemon` Cargo features. This does not disable default features.                                         |
-| `RUSTFLAGS`                             | unset            | Rust compiler flags. Release jobs use it to select the CPU baseline with `-C target-cpu=...`.                           |
+| `RUSTFLAGS`                             | static PIE       | Additional Rust compiler flags. Release jobs use it to select the CPU baseline with `-C target-cpu=...`.                |
 | `CARGO_PROFILE_RELEASE_LTO`             | `fat`            | Selects the default Fat LTO release profile; override only for a controlled comparison build.                           |
 | `CARGO_PROFILE_RELEASE_CODEGEN_UNITS`   | `1`              | Selects the default release codegen-unit count; override only for a controlled comparison build.                        |
 | `OUTPUT`                                | `daed`           | Destination path of the final stripped product binary.                                                                  |

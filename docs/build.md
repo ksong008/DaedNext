@@ -14,6 +14,7 @@ This guide covers how to build daed from source code.
 | [Clang](https://clang.llvm.org/)           | >= 15      | ✅       |
 | [LLVM](https://llvm.org/)                  | >= 15      | ✅       |
 | [Make](https://www.gnu.org/software/make/) | Latest     | ✅       |
+| GNU binutils (`readelf`)                   | Current    | ✅       |
 
 ---
 
@@ -30,10 +31,10 @@ This will:
 1. Install frontend dependencies
 2. Build the frontend assets
 3. Compile the Rust `daed` binary from the DaeNext Cargo workspace
-4. Output the `daed` binary
+4. Verify static PIE linkage and copy the `daed` binary
 
-The Rust workspace path is auto-detected from `./DaeNext`, `../DaeNext`, or
-`../../DaeNext`. Override it when your checkout uses a different layout:
+Make checks `./DaeNext`, then nearby `DaeNext-boringssl` and `DaeNext` directories.
+Set `RUST_WORKSPACE` to select another checkout.
 
 ```bash
 make RUST_WORKSPACE=/path/to/DaeNext
@@ -50,9 +51,27 @@ The ARM64 Linux and OpenWrt build scripts use the same Makefile build and identi
 as native builds. Set `PACKAGE_VERSION` and `PACKAGE_RELEASE` to record the
 release version, and `DAENEXT_ROOT` to select the core checkout.
 
+## Static PIE
+
+Make selects `RUST_TARGET`, then `CARGO_BUILD_TARGET`, then the host triple.
+The release binary is built under `RUST_TARGET_DIR/<triple>/release`. Only
+target crates receive `-C target-feature=+crt-static -C relocation-model=pic`.
+This keeps host procedural macros and build scripts usable.
+
+The release matrix uses GNU libc on i686, x86-64 v1/v2/v3 and ARM64. RISC-V
+and both byte orders of MIPS32 and MIPS64 use the core's `scripts/prepare_musl_pie.sh`
+because the runner's GNU cross toolchains lack static PIE startup files.
+Use a matching BoringSSL core checkout with its musl C++ toolchains.
+The release workflows install the cross compilers and build the standard library.
+
+The i686 build uses the core's `scripts/build_i686.py` helper. It prepares a
+temporary Cargo path override for `aya-obj` 0.6.0, which lacks x86 bindings.
+The helper adapts the 32-bit little-endian Linux bindings, checks BPF field
+offsets at compile time and leaves the Cargo registry untouched.
+
 ## Package Prebuilt Binaries
 
-`scripts/package_prebuilt_release.sh` packages an already verified set of static
+`scripts/package_prebuilt_release.sh` packages an already verified set of static PIE
 Linux binaries without recompiling them. Place `daed-linux-x86_64-v2`,
 `daed-linux-x86_64-v3`, and `daed-linux-arm64` in `RELEASE_DIR/binaries/`.
 Build the release WebUI from a clean DaedNext checkout.
@@ -77,7 +96,7 @@ APK_TOOL=/path/to/apk \
 bash scripts/package_prebuilt_release.sh
 ```
 
-Before packaging, the script checks all three binary identities against the
+Before packaging, the script verifies static PIE linkage and checks the three binary identities against the
 clean core and UI checkouts, package version, architecture and selected product
 features, then checks the WebUI build receipt and the selected Geo digests.
 ARM64 verification uses

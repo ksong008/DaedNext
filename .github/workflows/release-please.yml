@@ -238,13 +238,9 @@ jobs:
             ar: i686-linux-gnu-ar
           - target_os: linux
             target_arch: riscv64
-            rust_target: riscv64gc-unknown-linux-gnu
-            cargo_target_env: RISCV64GC_UNKNOWN_LINUX_GNU
+            rust_target: riscv64gc-unknown-linux-musl
             cross_packages: gcc-riscv64-linux-gnu g++-riscv64-linux-gnu
             linker: riscv64-linux-gnu-gcc
-            cc: riscv64-linux-gnu-gcc
-            cxx: riscv64-linux-gnu-g++
-            ar: riscv64-linux-gnu-ar
           - target_os: linux
             target_arch: aarch64
             rustflags: -C target-cpu=generic
@@ -296,40 +292,24 @@ jobs:
           # BEGIN Linux MIPS
           - target_os: linux
             target_arch: mips64
-            rust_target: mips64-unknown-linux-gnuabi64
-            cargo_target_env: MIPS64_UNKNOWN_LINUX_GNUABI64
+            rust_target: mips64-unknown-linux-muslabi64
             cross_packages: gcc-mips64-linux-gnuabi64 g++-mips64-linux-gnuabi64
             linker: mips64-linux-gnuabi64-gcc
-            cc: mips64-linux-gnuabi64-gcc
-            cxx: mips64-linux-gnuabi64-g++
-            ar: mips64-linux-gnuabi64-ar
           - target_os: linux
             target_arch: mips64le
-            rust_target: mips64el-unknown-linux-gnuabi64
-            cargo_target_env: MIPS64EL_UNKNOWN_LINUX_GNUABI64
+            rust_target: mips64el-unknown-linux-muslabi64
             cross_packages: gcc-mips64el-linux-gnuabi64 g++-mips64el-linux-gnuabi64
             linker: mips64el-linux-gnuabi64-gcc
-            cc: mips64el-linux-gnuabi64-gcc
-            cxx: mips64el-linux-gnuabi64-g++
-            ar: mips64el-linux-gnuabi64-ar
-          - target_os: linux
-            target_arch: mipsle
-            rust_target: mipsel-unknown-linux-gnu
-            cargo_target_env: MIPSEL_UNKNOWN_LINUX_GNU
-            cross_packages: gcc-mipsel-linux-gnu g++-mipsel-linux-gnu
-            linker: mipsel-linux-gnu-gcc
-            cc: mipsel-linux-gnu-gcc
-            cxx: mipsel-linux-gnu-g++
-            ar: mipsel-linux-gnu-ar
           - target_os: linux
             target_arch: mips
-            rust_target: mips-unknown-linux-gnu
-            cargo_target_env: MIPS_UNKNOWN_LINUX_GNU
+            rust_target: mips-unknown-linux-musl
             cross_packages: gcc-mips-linux-gnu g++-mips-linux-gnu
             linker: mips-linux-gnu-gcc
-            cc: mips-linux-gnu-gcc
-            cxx: mips-linux-gnu-g++
-            ar: mips-linux-gnu-ar
+          - target_os: linux
+            target_arch: mipsle
+            rust_target: mipsel-unknown-linux-musl
+            cross_packages: gcc-mipsel-linux-gnu g++-mipsel-linux-gnu
+            linker: mipsel-linux-gnu-gcc
           # END Linux MIPS
       fail-fast: false
 
@@ -360,7 +340,7 @@ jobs:
           set -euo pipefail
           rustup show active-toolchain
           rustup component add rust-src
-          if [ -n "$RELEASE_RUST_TARGET" ] && [[ "$TARGET_ARCH" != mips* ]]; then
+          if [ -n "$RELEASE_RUST_TARGET" ] && [[ "$RELEASE_RUST_TARGET" != *-linux-musl* ]]; then
             rustup target add "$RELEASE_RUST_TARGET"
           fi
           cargo install bpf-linker --version 0.10.3 --locked
@@ -391,6 +371,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential \
             clang \
+            libclang-dev \
             cmake \
             libelf-dev \
             llvm \
@@ -402,6 +383,12 @@ jobs:
         run: |
           set -euo pipefail
           rust_target="${{ matrix.rust_target }}"
+          if [[ "$rust_target" == *-linux-musl* ]]; then
+            cd DaeNext
+            cargo install bindgen-cli --version 0.72.1 --locked
+            bash scripts/prepare_musl_pie.sh "$rust_target" >>"$GITHUB_ENV"
+            exit 0
+          fi
           cargo_target_env="${{ matrix.cargo_target_env }}"
           linker="${{ matrix.linker }}"
           cc="${{ matrix.cc }}"
@@ -417,9 +404,6 @@ jobs:
             echo "CC_${rust_target_env}=${cc}"
             echo "CXX_${rust_target_env}=${cxx}"
             echo "AR_${rust_target_env}=${ar}"
-            if [[ "$TARGET_ARCH" == mips* ]]; then
-              echo "RUST_BUILD_STD=std,panic_abort"
-            fi
           } >>"$GITHUB_ENV"
 
       - name: Get the version
