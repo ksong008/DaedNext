@@ -12,6 +12,7 @@ function formatVlessRealityTransport(flow?: string): string {
 }
 
 export function deriveTransport(link: string, protocol: string): string | null {
+  if (protocol === 'mieru') return 'TCP'
   const parsed = parseNodeUrl(link)
   if (parsed?.type === 'v2ray' && parsed.data && typeof parsed.data === 'object' && 'net' in parsed.data) {
     if ('protocol' in parsed.data && parsed.data.protocol === 'vless') {

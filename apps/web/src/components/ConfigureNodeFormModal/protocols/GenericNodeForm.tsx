@@ -125,6 +125,7 @@ export function GenericNodeForm<TFormValues extends FieldValues>({
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-2">
+      {config.description && <p className="text-sm text-muted-foreground">{translate(config.description)}</p>}
       {config.fields.map((field) => (
         <FormField
           key={field.name}

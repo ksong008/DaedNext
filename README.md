@@ -91,6 +91,17 @@ For example, use `3600` and `30` for a one-hour cache lifetime and a 30-second
 fallback window after expiry. Save the configuration and click **Reload** in the
 header to apply it.
 
+## Mieru Nodes
+
+Open **Orchestrate → Nodes** and select **Mieru** in the node form, or import a
+`mierus://` share link. Enter the server, TCP port, username, and password.
+Add the node to a group and run the usual node latency check.
+
+Mieru uses the standard handshake with multiplexing off. TCP and UDP traffic
+both travel over the TCP carrier. Subscriptions can contain plain-text or
+Base64-encoded lists of `mierus://` links. Use a build with Mieru support in
+the DaeNext core.
+
 ## Docker Deployment
 
 Prebuilt images are published under:
