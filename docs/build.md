@@ -13,6 +13,7 @@ This guide covers how to build daed from source code.
 | [Rust](https://www.rust-lang.org/)         | stable     | ✅       |
 | [Clang](https://clang.llvm.org/)           | >= 15      | ✅       |
 | [LLVM](https://llvm.org/)                  | >= 15      | ✅       |
+| GNU binutils (`readelf`)                   | Current    | ✅       |
 | [Make](https://www.gnu.org/software/make/) | Latest     | ✅       |
 
 ---
@@ -30,7 +31,7 @@ This will:
 1. Install frontend dependencies
 2. Build the frontend assets
 3. Compile the Rust `daed` binary from the DaeNext Cargo workspace
-4. Output the `daed` binary
+4. Verify static PIE linkage and copy the `daed` binary
 
 The Rust workspace defaults to `./DaeNext`. Select the Craftls core explicitly
 when your checkout uses a different layout.
@@ -46,6 +47,24 @@ They follow `.github/daenext-core-ref` (currently `craftls`) and resolve it
 once to an immutable commit shared by all architecture jobs. Publish the core
 commit to GitHub before starting a remote build.
 
+## Static PIE
+
+Make selects `RUST_TARGET`, then `CARGO_BUILD_TARGET`, then the host triple.
+The release binary is built under `RUST_TARGET_DIR/<triple>/release`. Only
+target crates receive `-C target-feature=+crt-static -C relocation-model=pic`.
+This keeps host procedural macros and build scripts usable.
+
+The release matrix uses GNU libc on i686, x86-64 v1/v2/v3 and ARM64. RISC-V
+and both MIPS64 byte orders use the core's `scripts/prepare_musl_pie.sh`
+because the runner's GNU cross toolchains lack static PIE startup files.
+Use a matching Craftls core checkout with this helper for those three targets.
+The release workflows install the cross compilers and build the standard library.
+
+The i686 build uses the core's `scripts/build_i686.py` helper. It prepares a
+temporary Cargo path override for `aya-obj` 0.6.0, which lacks x86 bindings.
+The helper adapts the 32-bit little-endian Linux bindings, checks BPF field
+offsets at compile time and leaves the Cargo registry untouched.
+
 The ARM64 Linux and OpenWrt build scripts use the same Makefile and
 `RUST_WORKSPACE` setting. They also accept `DAENEXT_ROOT` as a fallback.
 For numeric revisions, the default embedded version is
@@ -56,7 +75,7 @@ explicitly, including when using a Linux package iteration such as `102~rbc2`.
 
 ## Package Prebuilt Binaries
 
-`scripts/package_prebuilt_release.sh` packages an already verified set of static
+`scripts/package_prebuilt_release.sh` packages an already verified set of static PIE
 Linux binaries without recompiling them. Place `daed-linux-x86_64-v2`,
 `daed-linux-x86_64-v3`, and `daed-linux-arm64` in `RELEASE_DIR/binaries/`.
 Build the release WebUI from a clean DaedNext checkout.
@@ -82,7 +101,7 @@ APK_TOOL=/path/to/apk \
 bash scripts/package_prebuilt_release.sh
 ```
 
-Before packaging, the script checks that each binary is a static ELF of the
+Before packaging, the script checks that each binary is a static PIE ELF of the
 expected architecture, with neither a program interpreter nor shared library
 dependencies. It also checks all three binary identities against the clean core
 and UI checkouts, expected embedded version, target, and selected product

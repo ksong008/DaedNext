@@ -36,7 +36,9 @@ RUST_FEATURES ?= native-ebpf
 RUST_BUILD_STD ?=
 CARGO_PROFILE_RELEASE_LTO ?= fat
 CARGO_PROFILE_RELEASE_CODEGEN_UNITS ?= 1
-RUST_BIN_DIR = $(if $(RUST_TARGET),$(RUST_TARGET_DIR)/$(RUST_TARGET)/release,$(RUST_TARGET_DIR)/release)
+# An explicit target keeps crt-static off host build scripts and proc macros.
+RUST_BUILD_TARGET = $(or $(strip $(RUST_TARGET)),$(strip $(CARGO_BUILD_TARGET)),$(shell cd "$(RUST_WORKSPACE)" && rustc --print host-tuple))
+RUST_BIN_DIR = $(RUST_TARGET_DIR)/$(RUST_BUILD_TARGET)/release
 RUST_BIN = $(RUST_BIN_DIR)/daed
 DAED_UI_COMMIT = $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 RUST_WORKSPACE_COMMIT = $(shell git -C "$(RUST_WORKSPACE)" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
@@ -51,19 +53,19 @@ override RUST_BUILD_ARGS = --manifest-path $(RUST_MANIFEST) --locked -p dae-daem
 ifneq ($(strip $(RUST_BUILD_STD)),)
 override RUST_BUILD_ARGS += -Z build-std=$(RUST_BUILD_STD)
 endif
-ifneq ($(strip $(RUST_TARGET)),)
-override RUST_BUILD_ARGS += --target $(RUST_TARGET)
-endif
+override RUST_BUILD_ARGS += --target $(RUST_BUILD_TARGET)
 ifneq ($(strip $(RUST_FEATURES)),)
 override RUST_BUILD_ARGS += --features $(RUST_FEATURES)
 endif
 
 daed: daed-rust-native
 
+daed-rust-native: private override export RUSTFLAGS += -C target-feature=+crt-static -C relocation-model=pic
 daed-rust-native: dist
 	test -n "$(DAED_PRODUCT_FEATURES)"
-	cd "$(RUST_WORKSPACE)" && python3 scripts/architecture/check_release_features.py --product-only $(if $(RUST_TARGET),--target "$(RUST_TARGET)",) $(if $(RUST_FEATURES),--features "$(RUST_FEATURES)",)
-	cd "$(RUST_WORKSPACE)" && DAE_DAEMON_VERSION="$(DAED_PRODUCT_VERSION)" CARGO_PROFILE_RELEASE_LTO="$(CARGO_PROFILE_RELEASE_LTO)" CARGO_PROFILE_RELEASE_CODEGEN_UNITS="$(CARGO_PROFILE_RELEASE_CODEGEN_UNITS)" CARGO_TARGET_DIR="$(RUST_TARGET_DIR)" cargo build $(RUST_BUILD_ARGS)
+	cd "$(RUST_WORKSPACE)" && python3 scripts/architecture/check_release_features.py --product-only --target "$(RUST_BUILD_TARGET)" $(if $(RUST_FEATURES),--features "$(RUST_FEATURES)",)
+	cd "$(RUST_WORKSPACE)" && DAE_DAEMON_VERSION="$(DAED_PRODUCT_VERSION)" CARGO_PROFILE_RELEASE_LTO="$(CARGO_PROFILE_RELEASE_LTO)" CARGO_PROFILE_RELEASE_CODEGEN_UNITS="$(CARGO_PROFILE_RELEASE_CODEGEN_UNITS)" CARGO_TARGET_DIR="$(RUST_TARGET_DIR)" $(if $(filter i686-unknown-linux-gnu,$(RUST_BUILD_TARGET)),python3 scripts/build_i686.py,cargo) build $(RUST_BUILD_ARGS)
+	bash scripts/check_static_pie.sh "$(RUST_BIN)"
 	cp "$(RUST_BIN)" "$(OUTPUT)"
 	strip "$(OUTPUT)" 2>/dev/null || true
 ## End Bundle
