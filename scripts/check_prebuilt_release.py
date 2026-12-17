@@ -132,6 +132,7 @@ def main():
     binaries = {}
     for flavor in ["linux-x86_64-v2", "linux-x86_64-v3", "linux-arm64"]:
         binary = args.release_dir.resolve() / "binaries" / f"daed-{flavor}"
+        subprocess.run(["bash", ui / "scripts/check_static_pie.sh", binary], check=True)
         runner = [os.environ.get("QEMU_AARCH64", "qemu-aarch64")] if flavor == "linux-arm64" else []
         line = output([*runner, str(binary), "--version"])
         validate_identity(line, {

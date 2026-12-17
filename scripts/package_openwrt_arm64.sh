@@ -60,7 +60,7 @@ build_daed() {
     CC_aarch64_unknown_linux_gnu="${CC_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-gcc}" \
     CXX_aarch64_unknown_linux_gnu="${CXX_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-g++}" \
     AR_aarch64_unknown_linux_gnu="${AR_aarch64_unknown_linux_gnu:-aarch64-linux-gnu-ar}" \
-    RUSTFLAGS="${RUSTFLAGS:--C target-feature=+crt-static -C target-cpu=$CPU_TARGET}" \
+    RUSTFLAGS="${RUSTFLAGS:--C target-cpu=$CPU_TARGET}" \
       make daed-rust-native DAED_SKIP_WEB_BUILD=1 \
         RUST_WORKSPACE="$DAENEXT_ROOT" RUST_TARGET_DIR="$TARGET_DIR" RUST_TARGET="$RUST_TARGET" \
         OUTPUT="$OUT_DIR/daed" VERSION="${DAED_VERSION:-$PACKAGE_VERSION-rbc$OPENWRT_PACKAGE_RELEASE}" \
@@ -78,20 +78,16 @@ check_openwrt_binary() {
     *) printf 'Unsupported OpenWrt executable architecture: %s\n' "$arch" >&2; return 1 ;;
   esac
 
-  if ! elf="$(LC_ALL=C readelf --wide --file-header --program-headers --dynamic "$binary")"; then
+  bash "$ROOT_DIR/scripts/check_static_pie.sh" "$binary" || return 1
+  if ! elf="$(LC_ALL=C readelf --wide --file-header -- "$binary")"; then
     printf 'Cannot inspect OpenWrt ELF: %s\n' "$binary" >&2
     return 1
   fi
   if [[ "$(sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p' <<< "$elf")" != "$machine" ]] ||
-     ! grep -Eq '^[[:space:]]*Type:[[:space:]]+(EXEC|DYN)[[:space:]]' <<< "$elf" ||
      ! grep -Eq '^[[:space:]]*Entry point address:[[:space:]]*0x[[:xdigit:]]*[1-9a-fA-F][[:xdigit:]]*$' <<< "$elf" ||
      ! grep -Eq '^[[:space:]]*Class:[[:space:]]+ELF64$' <<< "$elf" ||
      ! grep -Eq '^[[:space:]]*Data:.*little endian$' <<< "$elf"; then
     printf 'Expected a little-endian 64-bit OpenWrt executable for %s: %s\n' "$arch" "$binary" >&2
-    return 1
-  fi
-  if grep -Eq '^[[:space:]]*INTERP[[:space:]]|\(NEEDED\)' <<< "$elf"; then
-    printf 'OpenWrt requires a static executable without PT_INTERP or DT_NEEDED: %s\n' "$binary" >&2
     return 1
   fi
 }

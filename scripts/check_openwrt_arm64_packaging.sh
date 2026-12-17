@@ -25,18 +25,22 @@ PACKAGE_GEODATA_DIR="$work_dir/geodata"
 mkdir -p "$PACKAGE_WEB_DIR" "$PACKAGE_GEODATA_DIR"
 touch "$PACKAGE_WEB_DIR/index.html" "$PACKAGE_GEODATA_DIR/geoip.dat" "$PACKAGE_GEODATA_DIR/geosite.dat"
 printf 'int main(void) { return 0; }\n' >"$work_dir/fixture.c"
-cc -static "$work_dir/fixture.c" -o "$work_dir/static"
-cc "$work_dir/fixture.c" -o "$work_dir/dynamic"
+cc -static-pie -fPIE "$work_dir/fixture.c" -o "$work_dir/static"
+cc -static -no-pie "$work_dir/fixture.c" -o "$work_dir/fixed"
+cc -pie -fPIE "$work_dir/fixture.c" -o "$work_dir/dynamic"
 case "$(cc -dumpmachine)" in
   x86_64*) host_arch=x86_64; other_arch=aarch64 ;;
   aarch64*) host_arch=aarch64; other_arch=x86_64 ;;
   *) echo 'OpenWrt packaging fixture needs an x86_64 or AArch64 C compiler' >&2; exit 1 ;;
 esac
-if build_rootfs "$work_dir/dynamic" "$rootfs" "$host_arch" 2>"$work_dir/rejected"; then
-  echo 'OpenWrt accepted a dynamic executable' >&2
-  exit 1
-fi
-grep -Fq 'without PT_INTERP or DT_NEEDED' "$work_dir/rejected"
+for invalid in dynamic fixed; do
+  if build_rootfs "$work_dir/$invalid" "$rootfs" "$host_arch" 2>"$work_dir/rejected"; then
+    echo "OpenWrt accepted a $invalid executable" >&2
+    exit 1
+  fi
+  grep -Fq 'Expected a static PIE' "$work_dir/rejected"
+  test ! -e "$rootfs"
+done
 if build_rootfs "$work_dir/static" "$rootfs" "$other_arch" 2>"$work_dir/rejected"; then
   echo 'OpenWrt accepted an executable for the wrong architecture' >&2
   exit 1
