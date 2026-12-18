@@ -208,13 +208,20 @@ export function OrchestratePage() {
 
   const latencyVisible = !activeWorkspacePanel || ['node', 'group', 'subscription'].includes(activeWorkspacePanel)
   const nodeLatenciesQuery = useNodeLatenciesQuery(nodeLatencyRefetchIntervalMs, nodeLatenciesEnabled && latencyVisible)
-  const nodeLatencies = useMemo<Record<string, NodeLatencyProbeResult>>(() => {
-    const baseResults = Object.fromEntries((nodeLatenciesQuery.data ?? []).map((result) => [result.id, result]))
-    return {
-      ...baseResults,
-      ...manualLatencyProbeOverrides,
+  const canonicalLatencies = useMemo(() => {
+    const byId: Record<string, NodeLatencyProbeResult> = Object.create(null)
+    for (const result of nodeLatenciesQuery.data ?? []) {
+      byId[result.id] = result
     }
-  }, [manualLatencyProbeOverrides, nodeLatenciesQuery.data])
+    return byId
+  }, [nodeLatenciesQuery.data])
+  const nodeLatencies = useMemo(
+    () =>
+      Object.keys(manualLatencyProbeOverrides).length === 0
+        ? canonicalLatencies
+        : { ...canonicalLatencies, ...manualLatencyProbeOverrides },
+    [canonicalLatencies, manualLatencyProbeOverrides],
+  )
   const lastLatencyProbeAt = useMemo(() => {
     let latestTestedAt: string | null = null
 
@@ -342,20 +349,20 @@ export function OrchestratePage() {
   })
 
   useEffect(() => {
-    const visibleNodeIdSet = new Set(allLatencyProbeNodeIds)
-    const canonicalResultMap = new Map((nodeLatenciesQuery.data ?? []).map((result) => [result.id, result]))
-
     setManualLatencyProbeOverrides((previousResults) => {
+      const entries = Object.entries(previousResults)
+      if (entries.length === 0) return previousResults
+      const visibleNodeIdSet = new Set(allLatencyProbeNodeIds)
       let changed = false
       const nextResults: Record<string, NodeLatencyProbeResult> = {}
 
-      for (const [id, result] of Object.entries(previousResults)) {
+      for (const [id, result] of entries) {
         if (!visibleNodeIdSet.has(id)) {
           changed = true
           continue
         }
 
-        const canonicalResult = canonicalResultMap.get(id)
+        const canonicalResult = canonicalLatencies[id]
         if (canonicalResult && canonicalResult.testedAt && result.testedAt) {
           const canonicalTime = Date.parse(canonicalResult.testedAt)
           const overrideTime = Date.parse(result.testedAt)
@@ -370,7 +377,7 @@ export function OrchestratePage() {
 
       return changed ? nextResults : previousResults
     })
-  }, [allLatencyProbeNodeIds, nodeLatenciesQuery.data])
+  }, [allLatencyProbeNodeIds, canonicalLatencies])
 
   const sortedGroupSummaryIds = groupSortOrder
 
