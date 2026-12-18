@@ -19,7 +19,7 @@ it('generates a Mieru node and preserves its settings when editing', async () =>
   const node = adaptNode({ id: 1, link, protocol: 'mieru', address: 'proxy.example:30775', name: 'Mieru node' })
   expect(node).toMatchObject({ protocol: 'mieru', transport: 'TCP', address: 'proxy.example:30775' })
   expect(parseNodeUrl(link)).toMatchObject({ type: 'mieru', data: fields })
-  const edit = mieruProtocol.parseLink!(node.link)!
+  const edit = mieruProtocol.schema.parse(mieruProtocol.parseLink!(node.link))
   const updated = mieruProtocol.generateLink(mieruProtocol.schema.parse({ ...edit, port: 443 }))
   expect(updated).toContain('port=443')
   expect(updated).toContain('mtu=1400')
