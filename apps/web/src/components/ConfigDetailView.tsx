@@ -99,6 +99,10 @@ export function ConfigDetailView({ config }: ConfigDetailViewProps) {
     <div className="space-y-4">
       {/* Software Options */}
       <SectionCard title={t('software options')} icon={<Settings className="h-4 w-4" />}>
+        <DetailItem
+          label={t('performanceProfile.label')}
+          value={<Badge variant="outline">{t(`performanceProfile.${global.residentRuntimeProfile}`)}</Badge>}
+        />
         <DetailItem label={t('logLevel')} value={<Badge variant="outline">{global.logLevel}</Badge>} />
         <DetailItem
           label={t('tproxyPort')}

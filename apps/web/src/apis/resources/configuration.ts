@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAPIClient } from '~/contexts'
 import { toID } from '../client'
 import { invalidateQueryKeys, webQueryKeys } from '../query_cache'
+import { DEFAULT_RESIDENT_RUNTIME_PROFILE, RESIDENT_RUNTIME_PROFILES } from '../types'
 import { useAuthenticatedQueryEnabled } from './shared'
 
 export interface ConfigAPI {
@@ -53,7 +54,14 @@ export interface SectionSummaryAPI {
 }
 
 export function normalizeConfigGlobal(global?: Partial<ConfigGlobal> | null): ConfigGlobal {
+  const profile: string | undefined = global?.residentRuntimeProfile
   return {
+    // Keep advanced resource limits when the user edits only the profile.
+    ...global,
+    residentRuntimeProfile:
+      profile === 'balance'
+        ? 'balanced'
+        : (RESIDENT_RUNTIME_PROFILES.find((value) => value === profile) ?? DEFAULT_RESIDENT_RUNTIME_PROFILE),
     logLevel: global?.logLevel ?? '',
     tproxyPort: global?.tproxyPort ?? 0,
     allowInsecure: global?.allowInsecure ?? false,
@@ -316,7 +324,8 @@ export function usePreviewConfigMutation() {
       global?: string
       parsedGlobal?: GlobalInput
     }): Promise<ConfigPreviewResult> => {
-      return apiClient.post<ConfigPreviewResult>('/configs/parsed', { global, parsedGlobal })
+      const preview = await apiClient.post<ConfigPreviewResult>('/configs/parsed', { global, parsedGlobal })
+      return { ...preview, parsedGlobal: normalizeConfigGlobal(preview.parsedGlobal) }
     },
   })
 }

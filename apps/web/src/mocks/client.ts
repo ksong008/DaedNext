@@ -225,6 +225,7 @@ function pushDAECSVValue(lines: string[], key: string, values: string[] | undefi
 
 function formatMockGlobalConfig(global: ConfigGlobal) {
   const lines = ['global {']
+  pushDAEValue(lines, 'resident_runtime_profile', global.residentRuntimeProfile)
   pushDAEValue(lines, 'log_level', global.logLevel)
   pushDAEValue(lines, 'tproxy_port', global.tproxyPort)
   pushDAEValue(lines, 'tproxy_port_protect', global.tproxyPortProtect)

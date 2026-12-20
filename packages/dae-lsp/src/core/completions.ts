@@ -80,6 +80,14 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     isSnippet: true,
   },
   {
+    label: 'resident_runtime_profile',
+    kind: 'property',
+    detail: 'Performance profile',
+    documentation: 'Dataplane and native eBPF resource profile. Reload to apply.',
+    insertText: 'resident_runtime_profile: ${1|auto,low-memory,balanced,high-performance|}',
+    isSnippet: true,
+  },
+  {
     label: 'log_level',
     kind: 'property',
     detail: 'Log Level',
@@ -764,6 +772,7 @@ export const PROPERTY_VALUES: Record<string, { values: string[]; type: 'boolean'
   mptcp: { values: ['true', 'false'], type: 'boolean' },
 
   // Enum properties
+  resident_runtime_profile: { values: ['auto', 'low-memory', 'balanced', 'high-performance'], type: 'enum' },
   log_level: { values: ['info', 'warn', 'error', 'debug', 'trace'], type: 'enum' },
   dial_mode: { values: ['domain', 'ip', 'domain+', 'domain++'], type: 'enum' },
   tls_implementation: { values: ['tls', 'utls'], type: 'enum' },

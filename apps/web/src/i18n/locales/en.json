@@ -340,6 +340,16 @@
   },
   "link": "Link",
   "log": "Logs",
+  "performanceProfile": {
+    "label": "Performance profile",
+    "auto": "Automatic",
+    "low-memory": "Low memory",
+    "balanced": "Balanced",
+    "high-performance": "High performance",
+    "active": "Active profile is {{profile}}.",
+    "hint": "Automatic uses the memory limit at startup. Higher profiles use more memory. Save and reload to apply. Existing connections may close.",
+    "override": "RESIDENT_RUNTIME_PROFILE overrides this setting. Remove the variable and restart the service to use this selection."
+  },
   "logLevel": "Log Level",
   "logs": {
     "title": "Logs",

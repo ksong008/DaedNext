@@ -6,7 +6,15 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 
 import { z } from 'zod'
-import { useCreateConfigMutation, useInterfacesQuery, usePreviewConfigMutation, useUpdateConfigMutation } from '~/apis'
+import {
+  DEFAULT_RESIDENT_RUNTIME_PROFILE,
+  RESIDENT_RUNTIME_PROFILES,
+  useCreateConfigMutation,
+  useGeneralStateQuery,
+  useInterfacesQuery,
+  usePreviewConfigMutation,
+  useUpdateConfigMutation,
+} from '~/apis'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/components/ui/accordion'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -114,7 +122,12 @@ function isValidFallbackResolver(value: string): boolean {
   return isIPv4Literal(trimmed.slice(0, separator)) && isValidPort(trimmed.slice(separator + 1))
 }
 
-const schema = z.object({
+const profileSchema = z.enum(RESIDENT_RUNTIME_PROFILES)
+
+// The API also returns advanced global directives without a form control.
+// Pass those through when saving or switching back to the raw editor.
+const schema = z.looseObject({
+  residentRuntimeProfile: profileSchema,
   name: z.string().min(1, 'Name is required'),
   logLevelNumber: z.number().min(0).max(4),
   tproxyPort: z.number(),
@@ -144,6 +157,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 const defaultValues: FormValues = {
+  residentRuntimeProfile: DEFAULT_RESIDENT_RUNTIME_PROFILE,
   name: '',
   mptcp: DEFAULT_MPTCP,
   enableLocalTcpFastRedirect: DEFAULT_ENABLE_LOCAL_TCP_FAST_REDIRECT,
@@ -277,6 +291,8 @@ export function ConfigFormDrawer({
   const setValue = useSetValue(setValueOriginal)
   const formValues = useWatch({ control })
 
+  const daemon = useGeneralStateQuery().data?.general.dae
+  const activeProfile = daemon?.residentRuntimeProfile
   const createConfigMutation = useCreateConfigMutation()
   const updateConfigMutation = useUpdateConfigMutation()
   const previewConfigMutation = usePreviewConfigMutation()
@@ -510,6 +526,32 @@ export function ConfigFormDrawer({
                       </AccordionTrigger>
                       <AccordionContent>
                         <div className="space-y-4 pt-2">
+                          <div className="space-y-2">
+                            <Select
+                              label={t('performanceProfile.label')}
+                              data={RESIDENT_RUNTIME_PROFILES.map((value) => ({
+                                value,
+                                label: t(`performanceProfile.${value}`),
+                              }))}
+                              value={formValues.residentRuntimeProfile}
+                              onChange={(value) => setValue('residentRuntimeProfile', profileSchema.parse(value))}
+                            />
+                            <p className="text-sm text-muted-foreground">
+                              {activeProfile && daemon?.running && (
+                                <span className="mr-2 font-medium text-foreground">
+                                  {t('performanceProfile.active', {
+                                    profile: t(`performanceProfile.${activeProfile.name}`),
+                                  })}
+                                </span>
+                              )}
+                              {t(
+                                activeProfile?.environmentOverride
+                                  ? 'performanceProfile.override'
+                                  : 'performanceProfile.hint',
+                              )}
+                            </p>
+                          </div>
+
                           <NumberInput
                             label={t('tproxyPort')}
                             description={t('descriptions.config.tproxyPort')}

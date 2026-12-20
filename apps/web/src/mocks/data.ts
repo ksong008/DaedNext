@@ -37,6 +37,7 @@ export const mockGeneral: GeneralStateView = {
       running: true,
       modified: false,
       version: 'v0.8.0',
+      residentRuntimeProfile: { name: 'balanced', environmentOverride: false },
       netnsLinkMode: 'netkit',
       attachBackend: 'tcx',
     },
@@ -189,6 +190,7 @@ export const mockConfigs: ConfigListView = {
       name: 'default',
       selected: true,
       global: {
+        residentRuntimeProfile: 'auto',
         logLevel: 'error',
         tproxyPort: 12345,
         allowInsecure: false,
@@ -220,6 +222,7 @@ export const mockConfigs: ConfigListView = {
       name: 'Gaming Config',
       selected: false,
       global: {
+        residentRuntimeProfile: 'low-memory',
         logLevel: 'warn',
         tproxyPort: 12346,
         allowInsecure: false,

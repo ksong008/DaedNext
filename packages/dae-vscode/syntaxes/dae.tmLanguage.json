@@ -125,7 +125,7 @@
     "key-value": {
       "patterns": [
         {
-          "match": "\\b(tproxy_port|tproxy_port_protect|pprof_port|so_mark_from_dae|log_level|disable_waiting_network|enable_local_tcp_fast_redirect|lan_interface|wan_interface|auto_config_kernel_parameter|auto_config_firewall_rule|tcp_check_url|tcp_check_http_method|udp_check_dns|check_interval|check_tolerance|dial_mode|allow_insecure|sniffing_timeout|tls_implementation|utls_imitate|tls_fragment|tls_fragment_length|tls_fragment_interval|mptcp|bandwidth_max_tx|bandwidth_max_rx|fallback_resolver|ipversion_prefer|bind|dns_upstream|pprofHttp)(:)",
+          "match": "\\b(tproxy_port|tproxy_port_protect|pprof_port|so_mark_from_dae|resident_runtime_profile|log_level|disable_waiting_network|enable_local_tcp_fast_redirect|lan_interface|wan_interface|auto_config_kernel_parameter|auto_config_firewall_rule|tcp_check_url|tcp_check_http_method|udp_check_dns|check_interval|check_tolerance|dial_mode|allow_insecure|sniffing_timeout|tls_implementation|utls_imitate|tls_fragment|tls_fragment_length|tls_fragment_interval|mptcp|bandwidth_max_tx|bandwidth_max_rx|fallback_resolver|ipversion_prefer|bind|dns_upstream|pprofHttp)(:)",
           "captures": {
             "1": {
               "name": "variable.parameter.dae"

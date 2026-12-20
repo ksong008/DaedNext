@@ -17,7 +17,12 @@ export interface ImportArgument {
   useProxy?: boolean
 }
 
+export const RESIDENT_RUNTIME_PROFILES = ['auto', 'low-memory', 'balanced', 'high-performance'] as const
+export type ResidentRuntimeProfile = (typeof RESIDENT_RUNTIME_PROFILES)[number]
+export const DEFAULT_RESIDENT_RUNTIME_PROFILE: ResidentRuntimeProfile = 'auto'
+
 export interface GlobalInput {
+  residentRuntimeProfile?: ResidentRuntimeProfile
   logLevel?: string
   tproxyPort?: number
   tproxyPortProtect?: boolean
@@ -157,6 +162,7 @@ export interface GroupSummaryResource {
 }
 
 export interface ConfigGlobal {
+  residentRuntimeProfile: ResidentRuntimeProfile
   logLevel: string
   tproxyPort: number
   allowInsecure: boolean
@@ -425,6 +431,7 @@ export interface GeneralResourceCounts {
 }
 
 export interface GeneralDaemonState {
+  residentRuntimeProfile?: { name: Exclude<ResidentRuntimeProfile, 'auto'>; environmentOverride: boolean }
   running: boolean
   modified: boolean
   version: string
