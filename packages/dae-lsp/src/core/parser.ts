@@ -69,6 +69,7 @@ export const GLOBAL_PARAMS = [
   'tproxy_port_protect',
   'pprof_port',
   'so_mark_from_dae',
+  'resident_runtime_profile',
   'log_level',
   'disable_waiting_network',
   'enable_local_tcp_fast_redirect',

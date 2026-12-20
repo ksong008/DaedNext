@@ -340,6 +340,16 @@
   },
   "link": "链接",
   "log": "日志",
+  "performanceProfile": {
+    "label": "性能档位",
+    "auto": "自动",
+    "low-memory": "低内存",
+    "balanced": "均衡",
+    "high-performance": "高性能",
+    "active": "当前生效 {{profile}}",
+    "hint": "自动模式按启动时的可用内存上限选档。档位越高，内存开销越大。切换后请保存并重载，现有连接可能中断。",
+    "override": "环境变量 RESIDENT_RUNTIME_PROFILE 已覆盖配置。请先移除该变量并重启服务。"
+  },
   "logLevel": "日志等级",
   "logs": {
     "title": "日志",

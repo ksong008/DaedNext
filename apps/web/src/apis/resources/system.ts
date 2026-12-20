@@ -14,6 +14,7 @@ import { webQueryKeys } from '../query_cache'
 import { useAuthenticatedQueryEnabled } from './shared'
 
 export interface GeneralStateAPI {
+  residentRuntimeProfile?: GeneralDaemonState['residentRuntimeProfile']
   running: boolean
   modified: boolean
   version: string
@@ -72,6 +73,7 @@ export function normalizeGeneralResourceCounts(counts?: Partial<GeneralResourceC
 
 export function adaptGeneralDaemonState(state: GeneralStateAPI): GeneralDaemonState {
   return {
+    residentRuntimeProfile: state.residentRuntimeProfile,
     running: state.running,
     modified: state.modified,
     version: state.version,

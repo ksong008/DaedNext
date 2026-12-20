@@ -14,7 +14,7 @@ import type {
 } from './schema'
 import type { GlobalInput } from '~/apis/types'
 
-import { Policy } from '~/apis/types'
+import { DEFAULT_RESIDENT_RUNTIME_PROFILE, Policy } from '~/apis/types'
 import { DialMode, LogLevel, TcpCheckHttpMethod, TLSImplementation, UTLSImitate } from './misc'
 
 function defaultEndpointURL() {
@@ -59,6 +59,7 @@ export const DEFAULT_GROUP_NAME = 'default'
 
 export function DEFAULT_CONFIG_WITH_LAN_INTERFACEs(interfaces: string[] = []): GlobalInput {
   return {
+    residentRuntimeProfile: DEFAULT_RESIDENT_RUNTIME_PROFILE,
     logLevel: DEFAULT_LOG_LEVEL,
     tproxyPort: DEFAULT_TPROXY_PORT,
     tproxyPortProtect: DEFAULT_TPROXY_PORT_PROTECT,

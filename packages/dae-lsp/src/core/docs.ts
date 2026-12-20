@@ -115,6 +115,8 @@ export const PARAM_DOCS: Record<string, string> = {
   pprof_port: 'Set non-zero value to enable pprof for debugging.\n\nDefault: `0`',
   so_mark_from_dae:
     'If not zero, traffic sent from dae will be set SO_MARK.\nIt is useful to avoid traffic loop with iptables tproxy rules.\n\nDefault: `0`',
+  resident_runtime_profile:
+    'Dataplane and native eBPF resource profile. Save and reload to rebuild the dataplane.\n\n**Values:** `auto`, `low-memory`, `balanced`, `high-performance`\n\nDefault: `auto`',
   log_level: 'Log level for dae.\n\n**Values:** `error`, `warn`, `info`, `debug`, `trace`\n\nDefault: `error`',
   disable_waiting_network: 'Disable waiting for network before pulling subscriptions.\n\nDefault: `false`',
   enable_local_tcp_fast_redirect:
