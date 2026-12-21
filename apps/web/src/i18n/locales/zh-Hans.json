@@ -227,7 +227,7 @@
       "tproxyPort": "要监听的透明代理端口。合法范围是 0 - 65535。它不是 HTTP/SOCKS 端口，仅由 eBPF 程序使用。在正常情况下，您不需要使用它。",
       "tproxyPortProtect": "将其设置为 true 可保护透明代理端口免受未经请求的流量的影响。将其设置为 false 以允许用户使用自我管理的 iptables 透明代理规则。",
       "udpCheckDns": "此 DNS 将用于检查节点的 UDP 连接。如果下面的 DNS 上游包含 TCP，它也可以用于检查节点的 TCP DNS 连接。第一个是 URL，其他是 IP地址（如果给定的话）。如果您在本地有 dual stack（双协议栈），则此 DNS 应该同时具有 IPv4 和 IPv6。",
-      "utlsImitate": "要模仿的 uTLS 的客户端 Hello ID。只有当 TLS 实现 为 utls 时，此操作才会生效。",
+      "utlsImitate": "启用 uTLS 后，Chrome、Firefox 和 Safari 的自动指纹分别使用 Chrome 155、Firefox 150 和 Safari 27.2。节点指定的指纹优先。",
       "wanInterface": "要绑定的 WAN 接口。如果您想代理本机，请使用它。",
       "pprofPort": "pprof 端口",
       "mptcp": "启用 MPTCP。",
