@@ -1,16 +1,19 @@
 import type { EventStreamSubscription } from '../event_stream'
+import type { ReloadPreview } from '../reload'
 import type { RuntimeOverviewAPI } from '../runtime_overview'
 import type { TrafficOverviewQueryData } from '../types'
 import { useStore } from '@nanostores/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { useAPIClient } from '~/contexts'
 import { usePageVisible } from '~/hooks/usePageVisible'
 import { isMockMode } from '~/mocks'
 import { endpointURLAtom, tokenAtom } from '~/store'
-import { normalizeEndpointURL } from '../client'
+import { APIResponseError, normalizeEndpointURL } from '../client'
 import { buildEventStreamURL, subscribeEventStream } from '../event_stream'
 import { invalidateQueryKeys, webQueryKeys } from '../query_cache'
+import { describeReloadError, describeReloadPreview } from '../reload'
 import { handleRuntimeGroupSelectionEvent } from '../runtime_event_cache'
 import {
   acceptRuntimeOverview,
@@ -237,14 +240,38 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
   })
 }
 
-export function useReloadRuntimeMutation() {
+export function useReloadRuntimeMutation(requestConfirmation: (message: string) => void) {
   const apiClient = useAPIClient()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ dry = false }: { dry?: boolean } = {}) => {
-      const result = await apiClient.post<{ applied: number }>('/runtime/reload', { dry })
-      return result.applied
+    retry: false,
+    mutationFn: async ({ dry = false, confirmed }: { dry?: boolean; confirmed?: string } = {}) => {
+      const reload = (preview: boolean) =>
+        apiClient.post<{ applied: number; reloadPreview?: ReloadPreview }>(
+          '/runtime/reload',
+          preview ? { dry: true, diagnosticsOnly: true } : { dry: false },
+          undefined,
+          { suppressErrorToast: true },
+        )
+      const preview = await reload(true)
+      if (dry) return preview.applied
+      const decision = preview.reloadPreview
+      if (decision) {
+        const message = describeReloadPreview(decision)
+        if (decision.interruptionPossible) {
+          if (confirmed !== message) {
+            requestConfirmation(message)
+            return 0
+          }
+        } else if (message) {
+          toast.info(message)
+        }
+      }
+      return (await reload(false)).applied
+    },
+    onError: (error) => {
+      toast.error(error instanceof APIResponseError ? describeReloadError(error) : error.message)
     },
     onSuccess: () => {
       void invalidateQueryKeys(queryClient, [webQueryKeys.general.state(), webQueryKeys.log.items()])

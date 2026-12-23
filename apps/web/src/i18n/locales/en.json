@@ -1,4 +1,27 @@
 {
+  "reloadFeedback": {
+    "ids": "Outbound IDs available {{remaining}} / {{capacity}}, retired {{retired}}, new IDs needed {{required}}.",
+    "interruption": "{{reason}}. Rebinding kernel resources may interrupt existing connections. Continue reloading?",
+    "reconciliation": "Recovery is incomplete. Runtime reconciliation is required.",
+    "preserved": "The previous policy is still active.",
+    "changed": "The active policy has changed.",
+    "unknown": "The previous policy status is unknown.",
+    "slots": "LPM slots total {{capacity}}, active {{active}}, pending cleanup {{quarantined}}.",
+    "demand": "Reusing {{reused}} slots. This update needs {{required}} new slots.",
+    "retry": "You can retry in {{seconds}} seconds.",
+    "reason": {
+      "dnsBind": "DNS listener changed",
+      "runtimeProfile": "Runtime profile changed",
+      "tproxyPort": "Transparent proxy port or protection changed",
+      "interfaces": "Interface bindings changed",
+      "kernelSettings": "Kernel settings changed",
+      "outboundCapacity": "Insufficient outbound IDs",
+      "reconciliation": "Runtime recovery required",
+      "routingOwner": "Routing resources unavailable",
+      "processHook": "Process tracking hook required",
+      "unknown": "Runtime resources changed"
+    }
+  },
   "design": {
     "workspace": "Workspace",
     "skipToContent": "Skip to content",

@@ -170,7 +170,8 @@ export function HeaderWithActions() {
   const [openedBundlePreview, { open: openBundlePreview, close: closeBundlePreview }] = useDisclosure(false)
   const { data: userQuery } = useUserQuery()
   const { data: generalQuery } = useGeneralStateQuery()
-  const reloadRuntimeMutation = useReloadRuntimeMutation()
+  const [rebindWarning, setRebindWarning] = useState('')
+  const reloadRuntimeMutation = useReloadRuntimeMutation(setRebindWarning)
   const stopRuntimeMutation = useStopRuntimeMutation()
   const runtimeMutationPending = reloadRuntimeMutation.isPending || stopRuntimeMutation.isPending
   const needsReload = generalQuery?.general.dae.modified ?? false
@@ -814,6 +815,29 @@ export function HeaderWithActions() {
           </DropdownMenu>
         </div>
       </div>
+
+      <Dialog open={!!rebindWarning} onOpenChange={() => setRebindWarning('')}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('actions.reload')}</DialogTitle>
+          </DialogHeader>
+          <p className="whitespace-pre-line text-sm">{rebindWarning}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setRebindWarning('')}>
+              {t('actions.cancel')}
+            </Button>
+            <Button
+              disabled={runtimeMutationPending}
+              onClick={() => {
+                setRebindWarning('')
+                reloadRuntimeMutation.mutate({ confirmed: rebindWarning })
+              }}
+            >
+              {t('actions.reload')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={openedAccountSettingsFormModal} onOpenChange={closeAccountSettingsFormModal}>
         <DialogContent>
