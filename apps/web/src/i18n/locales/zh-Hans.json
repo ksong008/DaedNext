@@ -1,4 +1,27 @@
 {
+  "reloadFeedback": {
+    "ids": "出口编号剩余 {{remaining}} / {{capacity}}，已保留 {{retired}}，本次新增 {{required}}。",
+    "interruption": "{{reason}}，需要重新绑定内核资源，现有连接可能中断。继续重载吗？",
+    "reconciliation": "恢复未完成，需要重新协调运行状态。",
+    "preserved": "原策略仍然生效。",
+    "changed": "活动策略已变化。",
+    "unknown": "无法确认原策略是否仍然生效。",
+    "slots": "LPM 槽位共 {{capacity}} 个，使用中 {{active}} 个，待清理 {{quarantined}} 个。",
+    "demand": "复用 {{reused}} 个，本次需新增 {{required}} 个。",
+    "retry": "可在 {{seconds}} 秒后重试。",
+    "reason": {
+      "dnsBind": "DNS 监听地址变更",
+      "runtimeProfile": "运行档位变更",
+      "tproxyPort": "透明代理端口或保护设置变更",
+      "interfaces": "网卡绑定变更",
+      "kernelSettings": "内核设置变更",
+      "outboundCapacity": "出口编号不足",
+      "reconciliation": "需要恢复运行状态",
+      "routingOwner": "路由资源不可复用",
+      "processHook": "需要挂载进程识别程序",
+      "unknown": "运行资源变更"
+    }
+  },
   "design": {
     "workspace": "网络工作区",
     "skipToContent": "跳转到主要内容",

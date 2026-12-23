@@ -153,9 +153,31 @@ export class APIResponseError extends Error {
     readonly status: number,
     readonly errorCode: string | null,
     readonly retryable: boolean,
+    readonly diagnostics?: ReturnType<typeof reloadDiagnostics>,
   ) {
     super(message)
     this.name = 'APIResponseError'
+  }
+}
+
+const retrySeconds = /^\d+$/
+
+export function reloadDiagnostics(payload: unknown, retryAfter: string | null) {
+  const data = typeof payload === 'object' && payload ? (payload as Record<string, unknown>) : {}
+  const count = (key: string) => {
+    const value = data[key]
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+  }
+  const preserved = data.active_policy_preserved
+  return {
+    activePolicyPreserved: typeof preserved === 'boolean' ? preserved : null,
+    reconciliationRequired: data.reconciliationRequired === true,
+    capacity: count('capacity'),
+    active: count('active_slots'),
+    quarantined: count('quarantined_slots'),
+    reused: count('reused_slots'),
+    required: count('required_new_slots'),
+    retryAfter: retryAfter && retrySeconds.test(retryAfter) ? Number(retryAfter) : null,
   }
 }
 
@@ -241,7 +263,13 @@ export class APIClient implements APIClientInterface {
         if (!options?.suppressErrorToast) {
           toast.error(message)
         }
-        throw new APIResponseError(message, response.status, metadata.errorCode, metadata.retryable)
+        throw new APIResponseError(
+          message,
+          response.status,
+          metadata.errorCode,
+          metadata.retryable,
+          path === '/runtime/reload' ? reloadDiagnostics(payload, response.headers.get('Retry-After')) : undefined,
+        )
       }
 
       return payload as T
