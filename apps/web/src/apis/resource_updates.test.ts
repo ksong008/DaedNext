@@ -35,6 +35,8 @@ describe('atomic resource updates', () => {
         cronExp: '15 */4 * * *',
         cronEnable: true,
         useProxy: true,
+        fetchDns: '',
+        nodeDns: '192.0.2.1:53',
       },
     )
 
@@ -45,6 +47,8 @@ describe('atomic resource updates', () => {
       cronExp: '15 */4 * * *',
       cronEnable: true,
       useProxy: true,
+      fetchDns: '',
+      nodeDns: '192.0.2.1:53',
     })
   })
 })

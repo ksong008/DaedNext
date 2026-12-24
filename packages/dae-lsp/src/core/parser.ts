@@ -94,6 +94,7 @@ export const GLOBAL_PARAMS = [
   'bandwidth_max_tx',
   'bandwidth_max_rx',
   'fallback_resolver',
+  'bootstrap',
   'ipversion_prefer',
   'bind',
 ]

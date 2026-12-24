@@ -47,7 +47,7 @@ export function DNSFormModal({ opened, onClose, title, initialValues, handleSubm
     if (errors.name || errors.text) {
       setValidationErrors({
         name: errors.name ? t('dnsConfig.nameRequired') : undefined,
-        text: errors.text ? t('dnsConfig.configRequired') : undefined,
+        text: errors.text ? t(`dnsConfig.${errors.text === 'required' ? 'configRequired' : errors.text}`) : undefined,
       })
       return
     }

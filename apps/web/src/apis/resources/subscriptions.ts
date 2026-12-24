@@ -32,6 +32,8 @@ export interface SubscriptionAPI {
   cronExp: string
   cronEnable: boolean
   useProxy: boolean
+  fetchDns?: string | null
+  nodeDns?: string | null
   nodeCount: number
 }
 
@@ -96,6 +98,8 @@ export function useSubscriptionsQuery(enabled = true) {
             cronExp: subscription.cronExp,
             cronEnable: subscription.cronEnable,
             useProxy: subscription.useProxy,
+            fetchDns: subscription.fetchDns,
+            nodeDns: subscription.nodeDns,
             nodeCount: subscription.nodeCount,
             nodes: adaptNodesConnection(nodes),
           }
@@ -118,6 +122,8 @@ export function adaptSubscriptionSummary(subscription: SubscriptionAPI): Subscri
     cronExp: subscription.cronExp,
     cronEnable: subscription.cronEnable,
     useProxy: subscription.useProxy,
+    fetchDns: subscription.fetchDns,
+    nodeDns: subscription.nodeDns,
     nodeCount: subscription.nodeCount,
   }
 }
@@ -126,6 +132,8 @@ export function invalidateEditedSubscriptionResources(queryClient: QueryClient) 
   return invalidateQueryKeys(queryClient, [
     webQueryKeys.subscription.summary(),
     webQueryKeys.subscription.expanded(),
+    webQueryKeys.node.latency(),
+    webQueryKeys.node.latencyJob(),
     webQueryKeys.group.summary(),
     webQueryKeys.group.expanded(),
     webQueryKeys.general.state(),

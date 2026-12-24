@@ -279,12 +279,13 @@ function groupSignature(bundle: DAEBundle, item: DAEBundleGroup) {
   return signatureJSON({
     name: item.name,
     policy: item.policy,
-    policyParams: Array.from(item.policyParams, (param) => ({ key: param.key ?? null, val: param.val }))
-      .sort((a, b) => {
+    policyParams: Array.from(item.policyParams, (param) => ({ key: param.key ?? null, val: param.val })).sort(
+      (a, b) => {
         const ak = `${a.key ?? ''}:${a.val}`
         const bk = `${b.key ?? ''}:${b.val}`
         return ak.localeCompare(bk)
-      }),
+      },
+    ),
     nodeLabels: item.nodeIds.map((id) => nodes.get(id) ?? `#${id}`).sort((a, b) => a.localeCompare(b)),
     subscriptionBindings: item.subscriptionBindings
       .map((binding) => ({
@@ -360,6 +361,8 @@ export function createBundleDiffPreview(current: DAEBundle, incoming: DAEBundle)
           cronExp: item.cronExp,
           cronEnable: item.cronEnable,
           useProxy: item.useProxy,
+          fetchDns: item.fetchDns,
+          nodeDns: item.nodeDns,
           status: item.status,
           info: item.info,
         }),
@@ -370,6 +373,8 @@ export function createBundleDiffPreview(current: DAEBundle, incoming: DAEBundle)
           cronExp: item.cronExp,
           cronEnable: item.cronEnable,
           useProxy: item.useProxy,
+          fetchDns: item.fetchDns,
+          nodeDns: item.nodeDns,
           status: item.status,
           info: item.info,
         }),
@@ -379,6 +384,8 @@ export function createBundleDiffPreview(current: DAEBundle, incoming: DAEBundle)
           diffField('cronExp', currentItem.cronExp, incomingItem.cronExp),
           diffField('cronEnable', currentItem.cronEnable, incomingItem.cronEnable),
           diffField('useProxy', currentItem.useProxy, incomingItem.useProxy),
+          diffField('fetchDns', currentItem.fetchDns ?? null, incomingItem.fetchDns ?? null),
+          diffField('nodeDns', currentItem.nodeDns ?? null, incomingItem.nodeDns ?? null),
           diffField('status', currentItem.status, incomingItem.status),
           diffField('info', currentItem.info, incomingItem.info),
           diffField('tag', currentItem.tag ?? '', incomingItem.tag ?? ''),

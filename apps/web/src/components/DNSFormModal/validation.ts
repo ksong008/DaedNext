@@ -1,3 +1,26 @@
+import type { DNSConfig } from './types'
+import { z } from 'zod'
+
+import { isDnsAddress as isBootstrapAddress } from '~/utils/dnsAddress'
+import { InvalidBootstrapDirective, parseDNSConfig } from './parser'
+
+export { isBootstrapAddress }
+
+const ipv4 = z.ipv4()
+const ipv6 = z.ipv6()
+const PORT = /:\d+$/
+const UPSTREAM_AUTHORITY = /^[\w+]+:\/\/([^/]+)/
+
+export function bootstrapRequired(config: DNSConfig): boolean {
+  return config.upstreams.some(({ link }) => {
+    const authority = UPSTREAM_AUTHORITY.exec(link.trim())?.[1]
+    if (!authority || ipv6.safeParse(authority).success) return false
+    const host = authority.replace(PORT, '')
+    if (host.startsWith('[') && host.endsWith(']')) return !ipv6.safeParse(host.slice(1, -1)).success
+    return !ipv4.safeParse(host).success
+  })
+}
+
 export interface DNSFormValues {
   name: string
   text: string
@@ -5,7 +28,7 @@ export interface DNSFormValues {
 
 export interface DNSFormValidationErrors {
   name?: 'required'
-  text?: 'required'
+  text?: 'required' | 'bootstrapRequired' | 'bootstrapInvalid' | 'bootstrapQuoteIPv6' | 'invalidConfig'
 }
 
 export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationErrors {
@@ -15,6 +38,17 @@ export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationE
   }
   if (!values.text.trim()) {
     errors.text = 'required'
+    return errors
+  }
+  try {
+    const config = parseDNSConfig(values.text)
+    if (config.bootstrap !== undefined && !isBootstrapAddress(config.bootstrap)) {
+      errors.text = 'bootstrapInvalid'
+    } else if (!config.bootstrap && bootstrapRequired(config)) {
+      errors.text = 'bootstrapRequired'
+    }
+  } catch (error) {
+    errors.text = error instanceof InvalidBootstrapDirective ? error.reason : 'invalidConfig'
   }
   return errors
 }

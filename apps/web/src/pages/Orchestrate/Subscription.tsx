@@ -63,6 +63,8 @@ export function SubscriptionResource({
     cronExp: string
     cronEnable: boolean
     useProxy: boolean
+    fetchDns?: string | null
+    nodeDns?: string | null
   }>()
   const qrCodeModalRef = useRef<QRCodeModalRef>(null)
   const removeSubscriptionsMutation = useRemoveSubscriptionsMutation()
@@ -146,7 +148,10 @@ export function SubscriptionResource({
             )}
           >
             {sortedSubscriptions.map(
-              ({ id: subscriptionID, tag, link, updatedAt, cronExp, cronEnable, useProxy, nodes }, index) => (
+              (
+                { id: subscriptionID, tag, link, updatedAt, cronExp, cronEnable, useProxy, fetchDns, nodeDns, nodes },
+                index,
+              ) => (
                 <SortableSubscriptionCard
                   key={subscriptionID}
                   id={`subscription-${subscriptionID}`}
@@ -168,6 +173,8 @@ export function SubscriptionResource({
                               cronExp,
                               cronEnable,
                               useProxy,
+                              fetchDns,
+                              nodeDns,
                             })
                             openEditSubscriptionFormModal()
                           }}
@@ -246,7 +253,7 @@ export function SubscriptionResource({
         handleSubmit={async (values) => {
           try {
             return await importSubscriptionsMutation.mutateAsync(
-              values.resources.map(({ link, tag }) => ({ link, tag, useProxy: values.useProxySubscription })),
+              values.resources.map((resource) => ({ ...resource, useProxy: values.useProxySubscription })),
             )
           } catch (error) {
             if (error instanceof DuplicateSubscriptionTagError) {

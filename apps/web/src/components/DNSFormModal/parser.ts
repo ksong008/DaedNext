@@ -1,6 +1,7 @@
 import type { DNSConfig, DNSPreservedLines, RoutingRule, Upstream } from './types'
 
-const UPSTREAM_LINE_RE = /^([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|(\S+))\s*$/
+const UPSTREAM_ENTRY_RE = /([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|([^\s'"]+))(?:\s+|$)/gy
+const OUTER_COMMENT_RE = /#[^\n]*/g
 const WORD_CHARACTER_RE = /[\w.-]/
 const WHITESPACE_CHARACTER_RE = /\s/
 const MAX_DNS_CACHE_SECONDS = 0xFFFFFFFF
@@ -169,14 +170,15 @@ function parseUpstreamBlock(source: string, upstreams: Upstream[], preserved: st
       continue
     }
 
-    const match = code.match(UPSTREAM_LINE_RE)
-    const link = match?.[2] ?? match?.[3] ?? match?.[4]
-    if (!match || link == null) {
+    const entries = [...code.matchAll(UPSTREAM_ENTRY_RE)]
+    const last = entries.at(-1)
+    if (!last || last.index + last[0].length !== code.length) {
       preserved.push(trimmed)
       continue
     }
-
-    upstreams.push({ id: generateId(), name: match[1], link })
+    for (const entry of entries) {
+      upstreams.push({ id: generateId(), name: entry[1], link: entry[2] ?? entry[3] ?? entry[4] })
+    }
     if (comment) preserved.push(comment)
   }
 }
@@ -235,9 +237,17 @@ function parseCacheDurationDirective(setting: string, value: string): number {
   throw new Error(`${setting} must be a whole number of seconds between 0 and ${MAX_DNS_CACHE_SECONDS}`)
 }
 
-function parseDNSRemainder(source: string): Pick<DNSConfig, 'cacheTtl' | 'staleRetention' | 'others'> {
+type DNSRemainder = Pick<DNSConfig, 'bootstrap' | 'cacheTtl' | 'staleRetention' | 'others'>
+
+export class InvalidBootstrapDirective extends Error {
+  constructor(readonly reason: 'bootstrapInvalid' | 'bootstrapQuoteIPv6') {
+    super(reason === 'bootstrapQuoteIPv6' ? 'Quote the IPv6 address and port together' : 'Expected one bootstrap address')
+  }
+}
+
+function parseDNSRemainder(source: string): DNSRemainder {
   const tokens = [...source.matchAll(DNS_REMAINDER_TOKEN_RE)].filter(([token]) => !token.startsWith('#'))
-  const parsed: Pick<DNSConfig, 'cacheTtl' | 'staleRetention' | 'others'> = { others: '' }
+  const parsed: DNSRemainder = { others: '' }
   let depth = 0
   let keptFrom = 0
 
@@ -245,16 +255,29 @@ function parseDNSRemainder(source: string): Pick<DNSConfig, 'cacheTtl' | 'staleR
     const [token] = tokens[index]
     if (token === '{') depth++
     if (token === '}') depth--
-    if (depth !== 0 || (token !== 'cache_ttl' && token !== 'stale_retention')) continue
+    if (depth !== 0 || (token !== 'cache_ttl' && token !== 'stale_retention' && token !== 'bootstrap')) continue
 
     if (tokens[index + 1]?.[0] !== ':') continue
-    const value = tokens[index + 2]
-    if (!value) throw new Error(`${token} is missing its duration`)
-    const setting = token === 'cache_ttl' ? 'cacheTtl' : 'staleRetention'
-    parsed[setting] = parseCacheDurationDirective(token, value[0])
-    parsed.others += source.slice(keptFrom, tokens[index].index)
-    keptFrom = value.index + value[0].length
+    const start = tokens[index].index
     index += 2
+    const value = tokens[index]
+    if (token === 'bootstrap') {
+      if (!value || parsed.bootstrap !== undefined) {
+        throw new InvalidBootstrapDirective('bootstrapInvalid')
+      }
+      // An unquoted address includes the port separator and possibly IPv6 colons.
+      while (tokens[index + 1]?.index === tokens[index].index + tokens[index][0].length) index++
+      const raw = source.slice(value.index, tokens[index].index + tokens[index][0].length)
+      // In the DAE grammar an unquoted '[' starts an annotation.
+      if (raw.startsWith('[')) throw new InvalidBootstrapDirective('bootstrapQuoteIPv6')
+      parsed.bootstrap = raw.replace(QUOTED_VALUE_RE, '$2')
+    } else {
+      if (!value) throw new Error(`${token} is missing its duration`)
+      const setting = token === 'cache_ttl' ? 'cacheTtl' : 'staleRetention'
+      parsed[setting] = parseCacheDurationDirective(token, value[0])
+    }
+    parsed.others += source.slice(keptFrom, start)
+    keptFrom = tokens[index].index + tokens[index][0].length
   }
 
   parsed.others = (parsed.others + source.slice(keptFrom)).trim()
@@ -276,9 +299,10 @@ export function parseDNSConfig(config: string): DNSConfig {
   let wrappedInDNSBlock = false
   let others = content
   const outerDNSBlock = extractBlock(content, 'dns')
-  if (outerDNSBlock?.full.trim() === content) {
+  const outside = outerDNSBlock ? content.replace(outerDNSBlock.full, '') : ''
+  if (outerDNSBlock && !outside.replace(OUTER_COMMENT_RE, '').trim()) {
     content = outerDNSBlock.inner
-    others = content
+    others = outside.trim() ? `${outside.trim()}\n${content}` : content
     wrappedInDNSBlock = true
   }
 
@@ -314,6 +338,9 @@ export function generateDNSConfig(config: DNSConfig): string {
   let result = ''
   const preserved = config.preserved ?? { upstream: [], routing: [], request: [], response: [] }
 
+  if (config.bootstrap?.trim()) {
+    result += `bootstrap: '${config.bootstrap.trim()}'\n`
+  }
   if (config.cacheTtl !== undefined) {
     result += `cache_ttl: ${config.cacheTtl}\n`
   }

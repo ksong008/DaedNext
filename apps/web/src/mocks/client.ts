@@ -471,6 +471,8 @@ function buildMockDAEBundle() {
       cronExp: subscription.cronExp,
       cronEnable: subscription.cronEnable,
       useProxy: subscription.useProxy,
+      fetchDns: subscription.fetchDns,
+      nodeDns: subscription.nodeDns,
       status: subscription.status,
       info: subscription.info,
       tag: subscription.tag ?? null,
@@ -618,6 +620,8 @@ export class MockAPIClient implements APIClientInterface {
             cronExp: subscription.cronExp,
             cronEnable: subscription.cronEnable,
             useProxy: subscription.useProxy,
+            fetchDns: subscription.fetchDns,
+            nodeDns: subscription.nodeDns,
             nodeCount: subscription.nodes.items.length,
             ...(toQueryArray(query?.expand).includes('nodes')
               ? {

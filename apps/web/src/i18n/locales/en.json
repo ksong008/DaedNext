@@ -572,6 +572,10 @@
   "subscriptionNodeWindow": {
     "showMore": "Show {{count}} more nodes · {{visible}}/{{total}}"
   },
+  "fetchDns": "Download DNS",
+  "nodeDns": "Node DNS",
+  "subscriptionDnsInvalid": "Enter a UDP address such as 223.5.5.5:53 or [::1]:53",
+  "subscriptionDnsHelp": "Download DNS resolves subscription URLs and redirects. Node DNS resolves proxy servers for connections and latency tests. Leave either blank to keep the default behavior.",
   "useProxySubscription": "Use proxy subscription",
   "nodeInspect": "Inspect saved node capabilities",
   "nodeInvalidLink": "Invalid node link",
@@ -643,6 +647,12 @@
     "name": "Configuration Name",
     "advancedMode": "Advanced Mode (Edit DSL directly)",
     "simpleNote": "In simple mode, add upstreams first, then route matchers to an upstream name; use fallback for defaults.",
+    "bootstrap": "Bootstrap DNS",
+    "bootstrapDescription": "Resolves DNS upstream hostnames only. Required for hostname upstreams and optional for IP addresses. Use IPv4:port or [IPv6]:port.",
+    "bootstrapRequired": "Enter a Bootstrap DNS address to resolve upstream hostnames.",
+    "bootstrapQuoteIPv6": "Quote the IPv6 address and port together, for example bootstrap: '[2400:3200::1]:53'.",
+    "bootstrapInvalid": "Enter one valid Bootstrap DNS address, such as 223.5.5.5:53 or [2400:3200::1]:53.",
+    "invalidConfig": "Check the DNS configuration syntax.",
     "cacheTtl": "Positive cache TTL (seconds)",
     "cacheTtlDescription": "0 follows the upstream TTL. Per-domain TTL settings take precedence.",
     "staleRetention": "Stale fallback window (seconds)",

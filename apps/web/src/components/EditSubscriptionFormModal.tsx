@@ -6,15 +6,20 @@ import { z } from 'zod'
 
 import { useSetValue } from '~/hooks/useSetValue'
 
+import { optionalDnsAddress } from '~/utils/dnsAddress'
 import { FormActions } from './FormActions.tsx'
+import { SubscriptionDnsFields } from './SubscriptionDnsFields'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.tsx'
 import { Input } from './ui/input.tsx'
+
 import { Label } from './ui/label.tsx'
 import { Switch } from './ui/switch.tsx'
 
 const schema = z.object({
   link: z.string().min(1, 'Link is required'),
   tag: z.string().min(1, 'Tag is required'),
+  fetchDns: optionalDnsAddress,
+  nodeDns: optionalDnsAddress,
   cronExp: z.string().min(1, 'Cron expression is required'),
   cronEnable: z.boolean(),
   useProxy: z.boolean(),
@@ -32,6 +37,8 @@ export interface EditSubscriptionFormModalProps {
     cronExp: string
     cronEnable: boolean
     useProxy: boolean
+    fetchDns?: string | null
+    nodeDns?: string | null
   }
   onSubmit: (values: FormValues & { id: string }) => Promise<void>
 }
@@ -41,7 +48,15 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { link: '', tag: '', cronExp: '10 */6 * * *', cronEnable: true, useProxy: false },
+    defaultValues: {
+      link: '',
+      tag: '',
+      fetchDns: '',
+      nodeDns: '',
+      cronExp: '10 */6 * * *',
+      cronEnable: true,
+      useProxy: false,
+    },
     mode: 'onChange',
   })
 
@@ -65,6 +80,8 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
         cronExp: subscription.cronExp,
         cronEnable: subscription.cronEnable,
         useProxy: subscription.useProxy,
+        fetchDns: subscription.fetchDns ?? '',
+        nodeDns: subscription.nodeDns ?? '',
       })
     }
   }, [opened, subscription, reset])
@@ -73,7 +90,15 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
     (open: boolean) => {
       if (!open) {
         onClose()
-        reset({ link: '', tag: '', cronExp: '10 */6 * * *', cronEnable: true, useProxy: false })
+        reset({
+          link: '',
+          tag: '',
+          fetchDns: '',
+          nodeDns: '',
+          cronExp: '10 */6 * * *',
+          cronEnable: true,
+          useProxy: false,
+        })
       }
     },
     [onClose, reset],
@@ -88,7 +113,7 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
 
   return (
     <Dialog open={opened} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t('editSubscription')}</DialogTitle>
         </DialogHeader>
@@ -107,6 +132,7 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
             onChange={(e) => setValue('tag', e.target.value)}
             error={errors.tag?.message}
           />
+          <SubscriptionDnsFields values={formValues} errors={errors} onChange={setValue} />
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <Label htmlFor="useProxy">{t('useProxySubscription')}</Label>
@@ -136,7 +162,17 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
             )}
           </div>
           <FormActions
-            reset={() => reset({ link: '', tag: '', cronExp: '10 */6 * * *', cronEnable: true, useProxy: false })}
+            reset={() =>
+              reset({
+                link: '',
+                tag: '',
+                fetchDns: '',
+                nodeDns: '',
+                cronExp: '10 */6 * * *',
+                cronEnable: true,
+                useProxy: false,
+              })
+            }
             isDirty={isDirty}
             errors={errors}
             loading={isSubmitting}

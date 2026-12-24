@@ -61,6 +61,8 @@ export function importSubscriptions(
       link: subscription.link,
       tag: subscription.tag ?? null,
       useProxy: subscription.useProxy ?? false,
+      ...(subscription.fetchDns ? { fetchDns: subscription.fetchDns } : {}),
+      ...(subscription.nodeDns ? { nodeDns: subscription.nodeDns } : {}),
     })
     return {
       link: result.link,
