@@ -11,6 +11,8 @@ export interface SubscriptionResourceUpdate {
   cronExp: string
   cronEnable: boolean
   useProxy: boolean
+  fetchDns?: string | null
+  nodeDns?: string | null
 }
 
 interface ProfileUpdateClient {

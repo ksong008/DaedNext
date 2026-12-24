@@ -18,6 +18,7 @@ export interface DNSPreservedLines {
 }
 
 export interface DNSConfig {
+  bootstrap?: string
   cacheTtl?: number
   staleRetention?: number
   upstreams: Upstream[]

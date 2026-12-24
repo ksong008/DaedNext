@@ -312,6 +312,14 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
 
   // DNS section parameters
   {
+    label: 'bootstrap',
+    kind: 'property',
+    detail: 'Bootstrap DNS',
+    documentation: 'Required for DNS upstream hostnames. Use IPv4:port or [IPv6]:port.',
+    insertText: "bootstrap: '${1:223.5.5.5}:53'",
+    isSnippet: true,
+  },
+  {
     label: 'ipversion_prefer',
     kind: 'property',
     detail: 'IP Version Prefer',

@@ -193,6 +193,8 @@ Default: \`chrome_auto\``,
     "Fallback DNS resolver used when DNS resolution using resolv.conf fails.\nThis ensures DNS resolution continues to work even when the system's default DNS servers are unavailable.\n\n**Format:**\n- IPv4: `ipv4:port` (e.g., `8.8.8.8:53`)\n- IPv6: `[ipv6]:port` (e.g., `[2001:4860:4860::8888]:53`)\n\nDefault: `8.8.8.8:53`",
 
   // DNS section parameters
+  bootstrap:
+    'UDP resolver used only for DNS upstream hostnames. Required for hostname upstreams. Use IPv4:port or [IPv6]:port.',
   ipversion_prefer:
     'Prefer IPv4 or IPv6 responses. If set to 4 and the domain has both A and AAAA records,\ndae will only respond to type A queries and response empty answer to type AAAA queries.\n\n**Values:** `4` or `6`',
   bind: 'Bind to local address to listen for DNS queries.\n\n**Format:** `[scheme://]host:port`\n\n**Schemes:** `tcp`, `udp`, `tcp+udp` (default)\n\nExample: `127.0.0.1:5353` or `tcp+udp://127.0.0.1:5353`',

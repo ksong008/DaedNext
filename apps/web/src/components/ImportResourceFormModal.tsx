@@ -19,12 +19,17 @@ import {
 import { Switch } from '~/components/ui/switch'
 import { useSetValue } from '~/hooks/useSetValue'
 
+import { optionalDnsAddress } from '~/utils/dnsAddress'
+import { SubscriptionDnsFields } from './SubscriptionDnsFields'
+
 const schema = z.object({
   resources: z
     .array(
       z.object({
         link: z.string().min(1, 'Link is required'),
         tag: z.string().min(1, 'Tag is required'),
+        fetchDns: optionalDnsAddress,
+        nodeDns: optionalDnsAddress,
       }),
     )
     .min(1, 'At least one resource is required'),
@@ -41,7 +46,7 @@ type ImportResourceResult = Array<{
 }> | void
 
 const defaultValues: FormValues = {
-  resources: [{ link: '', tag: '' }],
+  resources: [{ link: '', tag: '', fetchDns: '', nodeDns: '' }],
   useProxySubscription: false,
 }
 
@@ -118,38 +123,47 @@ export function ImportResourceFormModal({
           <form onSubmit={handleSubmit(onSubmit)}>
             <div className="flex flex-col gap-5">
               {fields.map((field, i) => (
-                <div key={field.id} className="flex gap-2.5">
-                  <Input
-                    wrapperClassName="flex-1"
-                    withAsterisk
-                    label={t('link')}
-                    value={resources[i]?.link || ''}
-                    onChange={(e) => setValue(`resources.${i}.link`, e.target.value)}
-                    error={errors.resources?.[i]?.link?.message}
-                  />
-                  <Input
-                    wrapperClassName="w-24"
-                    withAsterisk
-                    label={t('tag')}
-                    value={resources[i]?.tag || ''}
-                    onChange={(e) => setValue(`resources.${i}.tag`, e.target.value)}
-                    error={errors.resources?.[i]?.tag?.message}
-                  />
+                <div key={field.id} className="space-y-3">
+                  <div className="flex gap-2.5">
+                    <Input
+                      wrapperClassName="flex-1"
+                      withAsterisk
+                      label={t('link')}
+                      value={resources[i]?.link || ''}
+                      onChange={(e) => setValue(`resources.${i}.link`, e.target.value)}
+                      error={errors.resources?.[i]?.link?.message}
+                    />
+                    <Input
+                      wrapperClassName="w-24"
+                      withAsterisk
+                      label={t('tag')}
+                      value={resources[i]?.tag || ''}
+                      onChange={(e) => setValue(`resources.${i}.tag`, e.target.value)}
+                      error={errors.resources?.[i]?.tag?.message}
+                    />
 
-                  <div className="flex flex-col">
-                    {/* Spacer for label height */}
-                    <div className="h-[22px]" />
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon"
-                      className="h-9 w-9 shrink-0"
-                      onClick={() => remove(i)}
-                      disabled={fields.length === 1}
-                    >
-                      <Minus className="h-4 w-4" />
-                    </Button>
+                    <div className="flex flex-col">
+                      {/* Spacer for label height */}
+                      <div className="h-[22px]" />
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        onClick={() => remove(i)}
+                        disabled={fields.length === 1}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
+                  {showUseProxySubscription && (
+                    <SubscriptionDnsFields
+                      values={resources[i]}
+                      errors={errors.resources?.[i]}
+                      onChange={(name, value) => setValue(`resources.${i}.${name}`, value)}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -161,7 +175,7 @@ export function ImportResourceFormModal({
                   variant="default"
                   size="icon"
                   className="bg-green-600 hover:bg-green-700"
-                  onClick={() => append({ link: '', tag: '' })}
+                  onClick={() => append({ link: '', tag: '', fetchDns: '', nodeDns: '' })}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>

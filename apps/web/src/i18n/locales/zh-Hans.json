@@ -572,6 +572,10 @@
   "subscriptionNodeWindow": {
     "showMore": "再显示 {{count}} 个节点 · {{visible}}/{{total}}"
   },
+  "fetchDns": "订阅下载 DNS",
+  "nodeDns": "节点 DNS",
+  "subscriptionDnsInvalid": "填写 UDP 地址，如 223.5.5.5:53 或 [::1]:53",
+  "subscriptionDnsHelp": "下载 DNS 解析订阅链接和重定向域名。节点 DNS 解析节点服务器域名，拨号和测速共用。留空沿用原设置。",
   "useProxySubscription": "使用代理订阅",
   "nodeInspect": "检查已保存节点的协议能力",
   "nodeInvalidLink": "节点链接无效",
@@ -643,6 +647,12 @@
     "name": "配置名称",
     "advancedMode": "高级模式 (直接编辑 DSL)",
     "simpleNote": "简单模式下先添加 DNS 上游，再在路由规则中选择匹配条件并填入上游名称；用 fallback 作为默认规则。",
+    "bootstrap": "Bootstrap DNS（上游域名解析）",
+    "bootstrapDescription": "仅用于解析 DNS 上游的域名。使用域名时必填，全部使用 IP 时可留空。支持 IPv4:端口或 [IPv6]:端口。",
+    "bootstrapRequired": "检测到域名型上游，请填写 Bootstrap DNS。",
+    "bootstrapQuoteIPv6": "请用引号包住 IPv6 地址和端口，例如 bootstrap: '[2400:3200::1]:53'。",
+    "bootstrapInvalid": "请填写一个有效的 Bootstrap DNS 地址，例如 223.5.5.5:53 或 [2400:3200::1]:53。",
+    "invalidConfig": "请检查 DNS 配置语法。",
     "cacheTtl": "正应答缓存时长（秒）",
     "cacheTtlDescription": "0 表示跟随上游 TTL。按域名设置的 TTL 优先。",
     "staleRetention": "到期回退时长（秒）",

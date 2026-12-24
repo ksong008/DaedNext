@@ -19,6 +19,7 @@ import {
 import { parseCacheDurationInput } from './parser'
 import { RoutingList } from './RoutingList'
 import { UpstreamList } from './UpstreamList'
+import { bootstrapRequired, isBootstrapAddress } from './validation'
 
 type CacheDurationField = 'cacheTtl' | 'staleRetention'
 
@@ -47,9 +48,14 @@ export function DNSForm({
   const [document, setDocument] = useState(() => initialDocument.document)
   const [modeError, setModeError] = useState<Error | null>(() => initialDocument.error ?? null)
   const { parsed: parsedConfig, text: configStr } = document
+  const needsBootstrap = bootstrapRequired(parsedConfig)
+  const bootstrap = parsedConfig.bootstrap?.trim()
+  const invalidBootstrap = Boolean(bootstrap && !isBootstrapAddress(bootstrap))
   const [invalidCacheInput, setInvalidCacheInput] = useState<Partial<Record<CacheDurationField, string>>>({})
   const invalidCacheDuration =
     invalidCacheInput.cacheTtl !== undefined || invalidCacheInput.staleRetention !== undefined
+
+  const invalidSimpleInput = invalidCacheDuration || invalidBootstrap
 
   const setParsedConfig = (parsed: DNSConfig) => {
     setDocument(updateDNSFormDocumentFromSimple(parsed))
@@ -66,12 +72,12 @@ export function DNSForm({
   // Expose values getter
   useEffect(() => {
     bindGetValues(() => {
-      return mode === 'simple' && invalidCacheDuration ? null : { name, text: document.text }
+      return mode === 'simple' && invalidSimpleInput ? null : { name, text: document.text }
     })
-  }, [bindGetValues, document.text, invalidCacheDuration, mode, name])
+  }, [bindGetValues, document.text, invalidSimpleInput, mode, name])
 
   const handleModeChange = (newMode: 'simple' | 'code') => {
-    if (newMode === mode || (mode === 'simple' && invalidCacheDuration)) return
+    if (newMode === mode || (mode === 'simple' && invalidSimpleInput)) return
     if (mode === 'code' && newMode === 'simple') {
       const synchronized = updateDNSFormDocumentFromCode(document)
       if (!synchronized.ok) {
@@ -136,6 +142,24 @@ export function DNSForm({
               error={invalidCacheInput.staleRetention !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
             />
           </div>
+          <Input
+            label={t('dnsConfig.bootstrap')}
+            description={t('dnsConfig.bootstrapDescription')}
+            placeholder="223.5.5.5:53"
+            value={parsedConfig.bootstrap ?? ''}
+            onChange={(event) => setParsedConfig({ ...parsedConfig, bootstrap: event.target.value })}
+            withAsterisk={needsBootstrap}
+            aria-required={needsBootstrap}
+            autoComplete="off"
+            spellCheck={false}
+            error={
+              invalidBootstrap
+                ? t('dnsConfig.bootstrapInvalid')
+                : needsBootstrap && !bootstrap
+                  ? t('dnsConfig.bootstrapRequired')
+                  : undefined
+            }
+          />
           <UpstreamList
             upstreams={parsedConfig.upstreams}
             onChange={(upstreams) => setParsedConfig({ ...parsedConfig, upstreams })}
