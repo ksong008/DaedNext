@@ -412,3 +412,26 @@ describe('constants', () => {
     expect(OUTBOUNDS).toContain('block')
   })
 })
+
+it('resolves DNS strategy group names in response sources and routing targets', () => {
+  const document = parseDocument(`dns {
+  upstream {
+    one: 'udp://1.1.1.1'
+    two: 'udp://8.8.8.8'
+  }
+  resolver {
+    world: 'parallel(one,two)'
+  }
+  routing {
+    request {
+      fallback: world
+    }
+    response {
+      upstream(world) -> accept
+      ip(geoip:cn) -> world
+    }
+  }
+}`)
+  expect(document.diagnostics).toEqual([])
+  expect(document.references.filter((ref) => ref.name === 'world')).toHaveLength(3)
+})

@@ -1,6 +1,7 @@
-import type { DNSConfig, DNSPreservedLines, RoutingRule, Upstream } from './types'
+import type { DNSConfig, DNSPreservedLines, ResolverGroup, RoutingRule, Upstream } from './types'
+import { parseResolverGroup, resolverExpression } from './resolvers'
 
-const UPSTREAM_ENTRY_RE = /([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|([^\s'"]+))(?:\s+|$)/gy
+const NAMED_ENTRY_RE = /([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|([^\s'"]+))(?:\s+|$)/gy
 const OUTER_COMMENT_RE = /#[^\n]*/g
 const WORD_CHARACTER_RE = /[\w.-]/
 const WHITESPACE_CHARACTER_RE = /\s/
@@ -28,6 +29,7 @@ function findBlockStart(source: string, blockName: string): { blockStart: number
   let quote: "'" | '"' | null = null
   let escaped = false
   let comment = false
+  let depth = 0
 
   for (let index = 0; index < source.length; index++) {
     const character = source[index]
@@ -53,7 +55,9 @@ function findBlockStart(source: string, blockName: string): { blockStart: number
       quote = character
       continue
     }
-    if (!source.startsWith(blockName, index)) continue
+    if (character === '{') depth++
+    if (character === '}') depth--
+    if (depth !== 0 || !source.startsWith(blockName, index)) continue
 
     const previousCharacter = index > 0 ? source[index - 1] : ''
     const afterNameIndex = index + blockName.length
@@ -159,7 +163,11 @@ function collectPreservedLines(source: string): string[] {
     .filter(Boolean)
 }
 
-function parseUpstreamBlock(source: string, upstreams: Upstream[], preserved: string[]): void {
+function parseNamedBlock(
+  source: string,
+  preserved: string[],
+  add: (name: string, value: string, raw: string) => void,
+): void {
   for (const line of source.split('\n')) {
     const trimmed = line.trim()
     if (!trimmed) continue
@@ -170,14 +178,14 @@ function parseUpstreamBlock(source: string, upstreams: Upstream[], preserved: st
       continue
     }
 
-    const entries = [...code.matchAll(UPSTREAM_ENTRY_RE)]
+    const entries = [...code.matchAll(NAMED_ENTRY_RE)]
     const last = entries.at(-1)
     if (!last || last.index + last[0].length !== code.length) {
       preserved.push(trimmed)
       continue
     }
     for (const entry of entries) {
-      upstreams.push({ id: generateId(), name: entry[1], link: entry[2] ?? entry[3] ?? entry[4] })
+      add(entry[1], entry[2] ?? entry[3] ?? entry[4], entry[0].trim())
     }
     if (comment) preserved.push(comment)
   }
@@ -241,7 +249,9 @@ type DNSRemainder = Pick<DNSConfig, 'bootstrap' | 'cacheTtl' | 'staleRetention' 
 
 export class InvalidBootstrapDirective extends Error {
   constructor(readonly reason: 'bootstrapInvalid' | 'bootstrapQuoteIPv6') {
-    super(reason === 'bootstrapQuoteIPv6' ? 'Quote the IPv6 address and port together' : 'Expected one bootstrap address')
+    super(
+      reason === 'bootstrapQuoteIPv6' ? 'Quote the IPv6 address and port together' : 'Expected one bootstrap address',
+    )
   }
 }
 
@@ -286,10 +296,12 @@ function parseDNSRemainder(source: string): DNSRemainder {
 
 export function parseDNSConfig(config: string): DNSConfig {
   const upstreams: Upstream[] = []
+  const resolvers: ResolverGroup[] = []
   const requestRules: RoutingRule[] = []
   const responseRules: RoutingRule[] = []
   const preserved: DNSPreservedLines = {
     upstream: [],
+    resolver: [],
     routing: [],
     request: [],
     response: [],
@@ -308,8 +320,20 @@ export function parseDNSConfig(config: string): DNSConfig {
 
   const upstreamBlock = extractBlock(content, 'upstream')
   if (upstreamBlock) {
-    parseUpstreamBlock(upstreamBlock.inner, upstreams, preserved.upstream)
+    parseNamedBlock(upstreamBlock.inner, preserved.upstream, (name, link) => {
+      upstreams.push({ id: generateId(), name, link })
+    })
     others = others.replace(upstreamBlock.full, '')
+  }
+
+  const resolverBlock = extractBlock(content, 'resolver')
+  if (resolverBlock) {
+    parseNamedBlock(resolverBlock.inner, preserved.resolver, (name, value, raw) => {
+      const group = parseResolverGroup(value)
+      if (group) resolvers.push({ id: generateId(), name, ...group })
+      else preserved.resolver.push(raw)
+    })
+    others = others.replace(resolverBlock.full, '')
   }
 
   const routingBlock = extractBlock(content, 'routing')
@@ -331,12 +355,20 @@ export function parseDNSConfig(config: string): DNSConfig {
     others = others.replace(routingBlock.full, '')
   }
 
-  return { upstreams, requestRules, responseRules, ...parseDNSRemainder(others), wrappedInDNSBlock, preserved }
+  return {
+    upstreams,
+    resolvers,
+    requestRules,
+    responseRules,
+    ...parseDNSRemainder(others),
+    wrappedInDNSBlock,
+    preserved,
+  }
 }
 
 export function generateDNSConfig(config: DNSConfig): string {
   let result = ''
-  const preserved = config.preserved ?? { upstream: [], routing: [], request: [], response: [] }
+  const preserved = config.preserved
 
   if (config.bootstrap?.trim()) {
     result += `bootstrap: '${config.bootstrap.trim()}'\n`
@@ -358,6 +390,15 @@ export function generateDNSConfig(config: DNSConfig): string {
     result += appendPreservedLines(preserved.upstream, '  ')
     for (const upstream of config.upstreams) {
       result += `  ${upstream.name}: '${upstream.link}'\n`
+    }
+    result += '}\n\n'
+  }
+
+  if (config.resolvers.length || preserved.resolver.length) {
+    result += 'resolver {\n'
+    result += appendPreservedLines(preserved.resolver, '  ')
+    for (const group of config.resolvers) {
+      result += `  ${group.name}: '${resolverExpression(group)}'\n`
     }
     result += '}\n\n'
   }

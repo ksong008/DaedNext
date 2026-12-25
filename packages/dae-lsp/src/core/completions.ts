@@ -841,6 +841,14 @@ export const PROPERTY_VALUES: Record<string, { values: string[]; type: 'boolean'
  */
 export const DNS_ROUTING_COMPLETIONS: DaeCompletionItem[] = [
   {
+    label: 'resolver',
+    kind: 'keyword',
+    detail: 'Resolver groups',
+    documentation: 'Group DNS servers with parallel, staggered or ordered. Use the group name in DNS routing rules.',
+    insertText: "resolver {\n\t${1:domestic}: '${2|parallel,staggered,ordered|}(${3:one},${4:two})'\n}",
+    isSnippet: true,
+  },
+  {
     label: 'qname',
     kind: 'function',
     detail: 'Query Name',

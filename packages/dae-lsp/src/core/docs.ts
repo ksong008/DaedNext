@@ -69,6 +69,7 @@ Contains:
 - \`fixed_domain_ttl\`: Set fixed TTL for specific domains
 - \`bind\`: Local DNS listening address
 - \`upstream\`: Define DNS upstreams (tcp/udp/tcp+udp/h3/http3/quic/https/tls)
+- \`resolver\`: Name groups of upstreams with \`parallel\`, \`staggered\` or \`ordered\`
 - \`routing\`: DNS routing rules with \`request\` and \`response\` sections`,
 
   group: `**Group Section (Outbound)**

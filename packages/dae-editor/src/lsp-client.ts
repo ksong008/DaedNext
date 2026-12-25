@@ -579,6 +579,7 @@ export class MonacoLspClient {
   // Keywords allowed in DNS context
   private static readonly DNS_KEYWORDS = new Set([
     'upstream',
+    'resolver',
     'request',
     'response',
     'fallback',
