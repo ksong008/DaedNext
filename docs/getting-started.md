@@ -218,4 +218,110 @@ Once daed is running, open your browser and navigate to:
 
 **👉 http://localhost:2023**
 
+## DNS and subscriptions
+
+### Emergency DNS
+
+**Global → Fallback Resolver** is optional and blank by default. Enter an IP
+to enable emergency DNS. The form adds port 53 if omitted. For example, the
+raw editor stores 223.5.5.5 as `tcp+udp://223.5.5.5:53`. Clear the field to disable it.
+Old IP:port entries keep their original health-check and bootstrap uses until
+you re-enter the address in the form. Set Bootstrap before changing such an
+entry if your DNS servers have names.
+
+Choose an independent provider. Both the global and DNS editors warn when
+the fallback IP matches a configured upstream, even across different ports
+or protocols. The warning allows saving. Each editor compares your changes
+with the other selected profile. Hostnames are not resolved for this check.
+
+The resolver stays idle during normal operation and partial failures. After
+three consecutive failed queries, the daemon checks the primary servers
+using public example names. When all fail, eligible public queries can use
+the fallback until a primary recovers. Checks repeat after five seconds.
+Use views for private zones under public suffixes. Dedicated resolvers and
+Bootstrap stay separate.
+
+### Choose which server resolves each name
+
+| Setting                                       | What it resolves                                                                      | Example value                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------ |
+| **Global → Fallback Resolver**                | Emergency public queries after every primary fails                                    | `223.5.5.5:53`                 |
+| **DNS → Bootstrap DNS**                       | DNS server names, including the two dedicated servers below                           | `119.29.29.29:53`              |
+| **Subscription → Download DNS** (`fetch_dns`) | Subscription link and redirect hosts                                                  | `https://dns.google/dns-query` |
+| **Subscription → Node DNS** (`node_dns`)      | Proxy servers from this subscription for connections, latency tests and health checks | `tls://dns.alidns.com:853`     |
+
+In this example, Bootstrap resolves `dns.google` and `dns.alidns.com`.
+Google resolves the feed host and AliDNS resolves the proxy hosts.
+The latency test website keeps its own DNS policy.
+
+1. Open **DNS** and select **Simple Mode**. First setup and new DNS
+   configurations pre-fill Bootstrap with `119.29.29.29:53`. Existing
+   configurations keep their values. Use a reachable UDP server at
+   `IPv4:port` or `[IPv6]:port`. Avoid the local DNS listener.
+2. Save and select this DNS configuration before using any DNS server
+   hostname. Keep Bootstrap set while any upstream or subscription uses
+   a DNS server hostname. Literal server IPs need no Bootstrap lookup.
+3. Edit a subscription or fill in its import row. Each DNS field is optional
+   and independent. Leave it blank to retain its default behavior. A
+   configured resolver failure does not switch to the other field or
+   system DNS. Use the subscription form for these settings. Importing
+   a full `.dae` file with subscription entries is unsupported.
+4. Save your changes and click **Reload** to apply the node settings.
+   The next subscription refresh uses the saved download setting.
+
+Each subscription field takes one directly reachable server. Use a UDP
+address with a port or a URL beginning with `udp://`, `tcp://`,
+`tcp+udp://`, `https://` (DoH), `tls://` (DoT), `quic://` (DoQ) or
+`h3://` (DoH over HTTP/3). Resolver groups are for client DNS routing.
+
+### Route client requests with two resolver groups
+
+In **DNS**, add the four upstreams below, then choose **Add group** for
+each pair. Select **Parallel** to race the members. **Staggered** starts
+one member first and adds others on delay or failure. **Ordered** gives
+earlier members up to 200 ms to supply an acceptable answer.
+
+Use the group names in the request and response rules. In **Advanced Mode**,
+merge the following settings into your DNS configuration, keeping any
+existing listener. This example needs the `cn` and `private` GeoIP sets.
+
+```dae
+dns {
+  bootstrap: '119.29.29.29:53'
+  upstream {
+    ali: 'tcp+udp://223.5.5.5:53'
+    dnspod: 'tcp+udp://119.29.29.29:53'
+    cf: 'https://cloudflare-dns.com/dns-query'
+    google: 'https://dns.google/dns-query'
+  }
+  resolver {
+    domestic: 'parallel(ali,dnspod)'
+    world: 'parallel(cf,google)'
+  }
+  routing {
+    request {
+      qtype(a,aaaa) -> domestic
+      fallback: world
+    }
+    response {
+      upstream(world) -> accept
+      ip(geoip:private) -> accept
+      ip(geoip:cn) -> accept
+      ip(0.0.0.0/0,'::/0') -> world
+      fallback: accept
+    }
+  }
+}
+```
+
+A and AAAA queries go to `domestic` first. An answer containing a private
+or CN address is accepted as a whole. Other address answers trigger
+`world`. Answers without addresses use `fallback: accept`. Keep
+`upstream(world) -> accept` first to avoid a loop. Other query types go
+directly to `world`.
+
+Each group reached gets a first attempt for each member. At most 16
+candidates run at once per foreground group. An early winner can cancel
+pending work. Redirects share the query deadline and retry allowance.
+
 Happy Hacking! 🚀

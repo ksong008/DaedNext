@@ -26,6 +26,7 @@ import { Label } from '~/components/ui/label'
 import { Switch } from '~/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
 import { cn } from '~/lib/utils'
+import { fallbackEndpoint } from '~/utils/dnsAddress'
 import { hasDefaultRoutes, interfaceAddresses } from '~/utils/interfaces'
 import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
 
@@ -942,7 +943,7 @@ export const WorkspaceSummaryCards = memo(
               <SummaryConfigCard label={t('dialMode')} value={selectedConfig?.global.dialMode || '—'} />
               <SummaryConfigCard
                 label={t('workspaceSummary.fallbackDns')}
-                value={selectedConfig?.global.fallbackResolver || '—'}
+                value={fallbackEndpoint(selectedConfig?.global.fallbackResolver) || '—'}
               />
               <SummaryGeodataCard
                 kind="geosite"

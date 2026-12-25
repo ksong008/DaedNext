@@ -214,7 +214,7 @@ function pushDAEValue(lines: string[], key: string, value: string | number | boo
 }
 
 function pushDAEQuotedValue(lines: string[], key: string, value: string | undefined | null) {
-  if (!value) return
+  if (value == null || (value === '' && key !== 'fallback_resolver')) return
   lines.push(`  ${key}: ${quoteDAEString(value)}`)
 }
 

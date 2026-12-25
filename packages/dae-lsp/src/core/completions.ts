@@ -33,7 +33,8 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     label: 'subscription',
     kind: 'keyword',
     detail: 'Subscription Section',
-    documentation: 'Define proxy subscriptions',
+    documentation:
+      'Set fetch_dns for downloads and redirects and node_dns for proxy server names on a tagged subscription.',
     insertText: 'subscription {\n\t${0}\n}',
     isSnippet: true,
   },
@@ -305,8 +306,8 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     label: 'fallback_resolver',
     kind: 'property',
     detail: 'Fallback DNS Resolver',
-    documentation: 'Fallback DNS when system DNS fails (format: ip:port)',
-    insertText: "fallback_resolver: '${1:8.8.8.8:53}'",
+    documentation: 'Emergency DNS for public queries when all primary resolvers fail. Empty disables it.',
+    insertText: "fallback_resolver: '$1'",
     isSnippet: true,
   },
 
@@ -315,7 +316,8 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     label: 'bootstrap',
     kind: 'property',
     detail: 'Bootstrap DNS',
-    documentation: 'Required for DNS upstream hostnames. Use IPv4:port or [IPv6]:port.',
+    documentation:
+      'Required for server names in upstream, fetch_dns and node_dns. Use one UDP IPv4:port or [IPv6]:port.',
     insertText: "bootstrap: '${1:119.29.29.29}:53'",
     isSnippet: true,
   },
@@ -324,7 +326,7 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     kind: 'property',
     detail: 'IP Version Prefer',
     documentation:
-      'Prefer IPv4 (4) or IPv6 (6) responses. If set to 4 and the domain has both A and AAAA records, dae will only respond to type A queries.',
+      'Prefer IPv4 (4) or IPv6 (6) for internal connections. Use 0 for no preference. Clients still receive A and AAAA answers.',
     insertText: 'ipversion_prefer: ${1|4,6|}',
     isSnippet: true,
   },
@@ -844,7 +846,8 @@ export const DNS_ROUTING_COMPLETIONS: DaeCompletionItem[] = [
     label: 'resolver',
     kind: 'keyword',
     detail: 'Resolver groups',
-    documentation: 'Group DNS servers with parallel, staggered or ordered. Use the group name in DNS routing rules.',
+    documentation:
+      'Group DNS servers with parallel, staggered or ordered. Use the group in request and response rules or fallback.',
     insertText: "resolver {\n\t${1:domestic}: '${2|parallel,staggered,ordered|}(${3:one},${4:two})'\n}",
     isSnippet: true,
   },
@@ -868,7 +871,8 @@ export const DNS_ROUTING_COMPLETIONS: DaeCompletionItem[] = [
     label: 'fallback',
     kind: 'keyword',
     detail: 'Fallback Upstream',
-    documentation: 'Default DNS upstream when no other rules match.\n\nExample: `fallback: googledns`',
+    documentation:
+      'Default upstream, resolver group or action when no other DNS rule matches.\n\nExample: `fallback: googledns`',
     insertText: 'fallback: ${1:upstream}',
     isSnippet: true,
   },
@@ -876,7 +880,7 @@ export const DNS_ROUTING_COMPLETIONS: DaeCompletionItem[] = [
     label: 'upstream',
     kind: 'function',
     detail: 'Upstream',
-    documentation: 'Match specific upstream.\n\nExample: `upstream(alidns)`',
+    documentation: 'Match a DNS server or any member of a resolver group.\n\nExample: `upstream(alidns)`',
     insertText: 'upstream(${1:name})',
     isSnippet: true,
   },

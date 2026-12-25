@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { isDnsAddress, optionalDnsAddress } from './dnsAddress'
+import {
+  editFallback,
+  fallbackEndpoint,
+  isDnsAddress,
+  optionalDnsAddress,
+  saveFallback,
+  validFallback,
+} from './dnsAddress'
 
 describe('subscription DNS overrides', () => {
   it('accepts empty values and trims explicit addresses', () => {
@@ -44,5 +51,20 @@ describe('subscription DNS overrides', () => {
   ])('accepts %s only as a dedicated DNS server', (value) => {
     expect(optionalDnsAddress.parse(value)).toBe(value)
     expect(isDnsAddress(value)).toBe(false)
+  })
+})
+
+describe('global fallback resolver', () => {
+  it('keeps an untouched old value and opts in only on edit', () => {
+    expect(saveFallback('8.8.8.8:53')).toBe('8.8.8.8:53')
+    expect(saveFallback(editFallback('223.5.5.5'))).toBe('tcp+udp://223.5.5.5:53')
+    expect(fallbackEndpoint('tcp+udp://223.5.5.5:53')).toBe('223.5.5.5:53')
+    expect(saveFallback(editFallback('2001:db8::1'))).toBe('tcp+udp://[2001:db8::1]:53')
+    expect(saveFallback(editFallback('  '))).toBe('')
+    expect(validFallback('')).toBe(true)
+  })
+
+  it.each(['0.0.0.0', 'bad.example', '223.5.5.5:0', '[::]:53', 'udp://1.1.1.1:53'])('rejects %s', (value) => {
+    expect(validFallback(editFallback(value))).toBe(false)
   })
 })

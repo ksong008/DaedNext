@@ -6,7 +6,7 @@ const OUTER_COMMENT_RE = /#[^\n]*/g
 const WORD_CHARACTER_RE = /[\w.-]/
 const WHITESPACE_CHARACTER_RE = /\s/
 const MAX_DNS_CACHE_SECONDS = 0xFFFFFFFF
-const DNS_REMAINDER_TOKEN_RE = /#[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[{}:]|[^\s{}:'"#]+/g
+const DIRECTIVE_TOKEN_RE = /#[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[{}:]|[^\s{}:'"#]+/g
 const DECIMAL_SECONDS_RE = /^\d+$/
 const QUOTED_VALUE_RE = /^(["'])(.*)\1$/
 const LEADING_PLUS_RE = /^\+/
@@ -255,8 +255,12 @@ export class InvalidBootstrapDirective extends Error {
   }
 }
 
+export function directiveTokens(source: string) {
+  return [...source.matchAll(DIRECTIVE_TOKEN_RE)].filter(([token]) => !token.startsWith('#'))
+}
+
 function parseDNSRemainder(source: string): DNSRemainder {
-  const tokens = [...source.matchAll(DNS_REMAINDER_TOKEN_RE)].filter(([token]) => !token.startsWith('#'))
+  const tokens = directiveTokens(source)
   const parsed: DNSRemainder = { others: '' }
   let depth = 0
   let keptFrom = 0

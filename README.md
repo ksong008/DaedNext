@@ -75,6 +75,18 @@ Once daed is running, open the dashboard at:
 http://localhost:2023
 ```
 
+### DNS servers and subscriptions
+
+Open **DNS** in **Simple Mode** to set **Bootstrap DNS**, add upstreams and
+create resolver groups. Request and response rules can each target a group.
+Set **Download DNS** and **Node DNS** on the individual subscription.
+See the [DNS setup guide](docs/getting-started.md#dns-and-subscriptions)
+for the lookup order, supported protocols and a two-group example.
+
+Global settings leave **Fallback Resolver** blank by default. Set an independent
+IP to enable [emergency DNS](docs/getting-started.md#emergency-dns) when all
+primary servers fail. The editor warns if the IP matches a DNS upstream.
+
 ### DNS Cache Settings
 
 Open **DNS**, edit the selected DNS configuration, and choose **Simple Mode**.

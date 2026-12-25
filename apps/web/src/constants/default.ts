@@ -51,7 +51,7 @@ export const DEFAULT_ENABLE_LOCAL_TCP_FAST_REDIRECT = false
 export const DEFAULT_PPROF_PORT = 0
 export const DEFAULT_BANDWIDTH_MAX_TX = '200 mbps'
 export const DEFAULT_BANDWIDTH_MAX_RX = '1 gbps'
-export const DEFAULT_FALLBACK_RESOLVER = '8.8.8.8:53'
+export const DEFAULT_FALLBACK_RESOLVER = ''
 
 export const DEFAULT_CONFIG_NAME = 'global'
 export const DEFAULT_DNS_NAME = 'default'

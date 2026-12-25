@@ -11,6 +11,14 @@ vi.hoisted(() => {
 })
 
 describe('initial DNS settings', () => {
+  it('disables emergency DNS for new profiles and preserves existing settings', () => {
+    expect(DEFAULT_CONFIG_WITH_LAN_INTERFACEs().fallbackResolver).toBe('')
+    expect(normalizeConfigGlobal({}).fallbackResolver).toBe('8.8.8.8:53')
+    for (const fallbackResolver of ['', '1.1.1.1:53', 'tcp+udp://223.5.5.5:53']) {
+      expect(normalizeConfigGlobal({ fallbackResolver }).fallbackResolver).toBe(fallbackResolver)
+    }
+  })
+
   it('pre-fills Bootstrap in both the initial profile and the new DNS form', () => {
     for (const text of [DEFAULT_DNS, DEFAULT_DNS_BOOTSTRAP_LINE]) {
       const { document, mode } = createDNSFormDocument(text)
