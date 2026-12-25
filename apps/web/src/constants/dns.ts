@@ -1,0 +1,2 @@
+export const DEFAULT_DNS_BOOTSTRAP = '119.29.29.29:53'
+export const DEFAULT_DNS_BOOTSTRAP_LINE = `bootstrap: '${DEFAULT_DNS_BOOTSTRAP}'`

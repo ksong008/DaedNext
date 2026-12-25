@@ -1,11 +1,31 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CONFIG_WITH_LAN_INTERFACEs } from '~/constants/default'
+import { createDNSFormDocument, updateDNSFormDocumentFromSimple } from '~/components/DNSFormModal/document'
+import { DEFAULT_CONFIG_WITH_LAN_INTERFACEs, DEFAULT_DNS } from '~/constants/default'
+import { DEFAULT_DNS_BOOTSTRAP_LINE } from '~/constants/dns'
 import { UTLSImitate } from '~/constants/misc'
 import { RESIDENT_RUNTIME_PROFILES } from '../types'
 import { normalizeConfigGlobal } from './configuration'
 
 vi.hoisted(() => {
   vi.stubGlobal('location', { protocol: 'http:', hostname: '127.0.0.1' })
+})
+
+describe('initial DNS settings', () => {
+  it('pre-fills Bootstrap in both the initial profile and the new DNS form', () => {
+    for (const text of [DEFAULT_DNS, DEFAULT_DNS_BOOTSTRAP_LINE]) {
+      const { document, mode } = createDNSFormDocument(text)
+      expect(mode).toBe('simple')
+      expect(document.parsed.bootstrap).toBe('119.29.29.29:53')
+      const cleared = updateDNSFormDocumentFromSimple({ ...document.parsed, bootstrap: '' })
+      expect(createDNSFormDocument(cleared.text).document.parsed.bootstrap).toBeUndefined()
+    }
+  })
+
+  it('leaves saved DNS settings alone', () => {
+    expect(createDNSFormDocument('').document.parsed.bootstrap).toBeUndefined()
+    const saved = createDNSFormDocument("bootstrap: '192.0.2.53:5353'")
+    expect(saved.document.parsed.bootstrap).toBe('192.0.2.53:5353')
+  })
 })
 
 describe('performance profile', () => {
