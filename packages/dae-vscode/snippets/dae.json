@@ -3,6 +3,7 @@
     "prefix": "global",
     "body": [
       "global {",
+      "  fallback_resolver: ''",
       "  tproxy_port: ${1:12345}",
       "  log_level: ${2|error,warn,info,debug,trace|}",
       "  tcp_check_url: '${3:http://cp.cloudflare.com}'",
@@ -30,6 +31,7 @@
     "prefix": "dns",
     "body": [
       "dns {",
+      "  bootstrap: '119.29.29.29:53'",
       "  upstream {",
       "    ${1:alidns}: 'udp://dns.alidns.com:53'",
       "    ${2:googledns}: 'tcp+udp://dns.google:53'",
@@ -210,6 +212,7 @@
     "prefix": "dae-example",
     "body": [
       "global {",
+      "  fallback_resolver: ''",
       "  tproxy_port: 12345",
       "  log_level: error",
       "  tcp_check_url: 'http://cp.cloudflare.com,1.1.1.1,2606:4700:4700::1111'",
@@ -229,6 +232,7 @@
       "}",
       "",
       "dns {",
+      "  bootstrap: '119.29.29.29:53'",
       "  upstream {",
       "    alidns: 'udp://dns.alidns.com:53'",
       "    googledns: 'tcp+udp://dns.google:53'",

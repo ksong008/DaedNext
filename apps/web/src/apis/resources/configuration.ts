@@ -71,7 +71,8 @@ export function normalizeConfigGlobal(global?: Partial<ConfigGlobal> | null): Co
     wanInterface: global?.wanInterface ?? [],
     udpCheckDns: global?.udpCheckDns ?? [],
     tcpCheckUrl: global?.tcpCheckUrl ?? [],
-    fallbackResolver: global?.fallbackResolver ?? '',
+    // A missing directive still uses the legacy health-check default.
+    fallbackResolver: global?.fallbackResolver ?? '8.8.8.8:53',
     dialMode: global?.dialMode ?? '',
     tcpCheckHttpMethod: global?.tcpCheckHttpMethod ?? '',
     disableWaitingNetwork: global?.disableWaitingNetwork ?? false,

@@ -297,7 +297,7 @@ async function main() {
   }, 'duplicated config to appear')
   console.log('[audit] config duplicate flow passed')
   const duplicatedConfigName = duplicatedConfig.name
-  const currentFallbackResolver = duplicatedConfig.parsedGlobal?.fallbackResolver || '8.8.8.8:53'
+  const currentFallbackResolver = (duplicatedConfig.parsedGlobal?.fallbackResolver ?? '').replace('tcp+udp://', '')
   const renamedConfig = `global-copy-${Date.now()}`
   const duplicatedConfigCard = configSection
     .locator('[data-testid="simple-card"]')
@@ -319,12 +319,14 @@ async function main() {
     .first()
   await renamedConfigCard.locator('button:has(svg.lucide-settings-2)').click()
   const configDialog = page.getByRole('dialog').last()
-  const fallbackResolverInput = configDialog.locator(`input[value="${currentFallbackResolver}"]`).first()
+  const fallbackResolverInput = configDialog.getByTestId('fallback-resolver')
   await fallbackResolverInput.fill(updatedFallbackResolver)
   await configDialog.getByRole('button', { name: /submit/i }).click()
   await waitFor(async () => {
     const data = await apiJson('/configs?expand=parsed')
-    return data.items?.some((item) => item.parsedGlobal?.fallbackResolver === updatedFallbackResolver) ? data : null
+    return data.items?.find((item) => item.id === duplicatedConfig.id)?.parsedGlobal?.fallbackResolver === `tcp+udp://${updatedFallbackResolver}`
+      ? data
+      : null
   }, 'updated config fallbackResolver to appear')
   console.log('[audit] config content update flow passed')
   await renamedConfigCard.locator('button:has(svg.lucide-trash-2)').click()

@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
 import { Card } from '~/components/ui/card'
 import { cn } from '~/lib/utils'
+import { fallbackEndpoint } from '~/utils/dnsAddress'
 
 type Config = ConfigListView['configs'][number]
 
@@ -176,7 +177,9 @@ export function ConfigDetailView({ config }: ConfigDetailViewProps) {
           label={t('fallbackResolver')}
           value={
             global.fallbackResolver ? (
-              <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{global.fallbackResolver}</code>
+              <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
+                {fallbackEndpoint(global.fallbackResolver)}
+              </code>
             ) : (
               <span className="text-muted-foreground text-xs">—</span>
             )

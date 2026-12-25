@@ -4,7 +4,9 @@ import { AlertCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { useTranslation } from 'react-i18next'
+import { useConfigsQuery } from '~/apis'
 import { DaeEditor } from '~/components/DaeEditor'
+import { FallbackResolverWarning } from '~/components/FallbackResolverWarning'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -51,6 +53,8 @@ export function DNSForm({
   const [document, setDocument] = useState(() => initialDocument.document)
   const [modeError, setModeError] = useState<Error | null>(() => initialDocument.error ?? null)
   const { parsed: parsedConfig, text: configStr } = document
+  const { data: configs } = useConfigsQuery(opened)
+  const fallback = configs?.configs.find((item) => item.selected)?.global.fallbackResolver
   const needsBootstrap = bootstrapRequired(parsedConfig)
   const bootstrap = parsedConfig.bootstrap?.trim()
   const invalidBootstrap = Boolean(bootstrap && !isBootstrapAddress(bootstrap))
@@ -127,6 +131,8 @@ export function DNSForm({
           <TabsTrigger value="simple">{t('actions.simple mode')}</TabsTrigger>
           <TabsTrigger value="code">{t('actions.advanced mode')}</TabsTrigger>
         </TabsList>
+
+        <FallbackResolverWarning resolver={fallback} dns={mode === 'simple' ? parsedConfig.upstreams : configStr} />
 
         <TabsContent value="simple" className="space-y-8 pt-2">
           <div className="grid gap-4 sm:grid-cols-2">

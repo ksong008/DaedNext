@@ -21,7 +21,12 @@ Contains settings like:
   subscription: `**Subscription Section**
 
 Subscriptions defined here will be resolved as nodes and merged as a part of the global node pool.
-Support to give the subscription a tag, and filter nodes from a given subscription in the group section.
+Use a tag to filter nodes in a group. A tagged subscription can have two independent DNS settings.
+- \`fetch_dns\` resolves the download URL and redirect hosts.
+- \`node_dns\` resolves the subscription's proxy servers for connections, latency tests and health checks.
+
+Omit either annotation to keep its default. For DNS server hostnames set \`dns.bootstrap\` first.
+In DaedNext, configure these fields on the subscription form.
 
 **URL Schemes:**
 - \`https://\` - Standard HTTPS subscription
@@ -32,7 +37,7 @@ Support to give the subscription a tag, and filter nodes from a given subscripti
 Example:
 \`\`\`dae
 subscription {
-  my_sub: 'https://example.com/sub'
+  my_sub: 'https://example.com/sub' [fetch_dns: '223.5.5.5:53', node_dns: '119.29.29.29:53']
   persist_sub: 'https-file://example.com/sub'
   'file://relative/path/to/mysub.sub'
 }
@@ -62,10 +67,13 @@ node {
 
 Configure DNS resolution and routing.
 
-See: https://github.com/daeuniverse/dae/blob/main/docs/en/configuration/dns.md
+See \`docs/dns-policies.md\` in DaeNext for GeoIP and resolver group examples.
 
 Contains:
-- \`ipversion_prefer\`: Prefer IPv4 (4) or IPv6 (6) responses
+- \`bootstrap\` resolves DNS server names for upstreams, downloads and proxy nodes.
+- \`ipversion_prefer\` sets the internal address preference and preserves client A and AAAA answers.
+- \`cache_ttl\`, \`max_ttl\`, \`prefetch\` and \`stale_retention\` control positive answer caching.
+- \`hosts\` and \`views\` define static answers and client-specific policies.
 - \`fixed_domain_ttl\`: Set fixed TTL for specific domains
 - \`bind\`: Local DNS listening address
 - \`upstream\`: Define DNS upstreams (tcp/udp/tcp+udp/h3/http3/quic/https/tls)
@@ -191,13 +199,19 @@ Default: \`chrome_auto\``,
   bandwidth_max_rx:
     'Maximum download bandwidth. Useful for some specific protocols (e.g., Hysteria2),\nwhich will perform better with bandwidth information provided.\n\n**Units:** `b`, `kb`, `mb`, `gb`, `tb`, `mbps`, `gbps` or bytes per second\n\nExample: `1 gbps` or `1 g` or `1 gb` or `125000000`',
   fallback_resolver:
-    "Fallback DNS resolver used when DNS resolution using resolv.conf fails.\nThis ensures DNS resolution continues to work even when the system's default DNS servers are unavailable.\n\n**Format:**\n- IPv4: `ipv4:port` (e.g., `8.8.8.8:53`)\n- IPv6: `[ipv6]:port` (e.g., `[2001:4860:4860::8888]:53`)\n\nDefault: `8.8.8.8:53`",
+    'Blank by default. Set a tcp+udp://IP:port address independent of your primary resolvers for use when they all fail. A plain IP:port keeps legacy health-check and bootstrap behavior.',
 
-  // DNS section parameters
+  // DNS and subscription settings
   bootstrap:
-    'UDP resolver used only for DNS upstream hostnames. Required for hostname upstreams. Use IPv4:port or [IPv6]:port.',
+    'Required for server hostnames in `upstream`, `fetch_dns` and `node_dns`. Use one UDP unicast address in IPv4:port or [IPv6]:port form. DaedNext pre-fills `119.29.29.29:53` for new DNS configurations.',
+  fetch_dns:
+    'Optional resolver for a tagged subscription URL and its redirects. Use one IP:port or DNS URL. A resolver hostname requires `dns.bootstrap`.',
+  node_dns:
+    'Optional resolver for proxy server names during connections, latency tests and health checks. Use one IP:port or DNS URL. A resolver hostname requires `dns.bootstrap`.',
+  resolver:
+    'Name a DNS group with `parallel`, `staggered` or `ordered`. Request and response rules can use its name as a target, including in `fallback`.',
   ipversion_prefer:
-    'Prefer IPv4 or IPv6 responses. If set to 4 and the domain has both A and AAAA records,\ndae will only respond to type A queries and response empty answer to type AAAA queries.\n\n**Values:** `4` or `6`',
+    'Choose internal address order with `0` (no preference), `4` (IPv4) or `6` (IPv6). Client A and AAAA answers are preserved.',
   bind: 'Bind to local address to listen for DNS queries.\n\n**Format:** `[scheme://]host:port`\n\n**Schemes:** `tcp`, `udp`, `tcp+udp` (default)\n\nExample: `127.0.0.1:5353` or `tcp+udp://127.0.0.1:5353`',
 
   // Group/filter parameters
@@ -228,7 +242,8 @@ export const FUNCTION_DOCS: Record<string, string> = {
     "Filter nodes by subscription tag.\n\nUsed in group filter to select nodes from specific subscriptions.\n\n**Prefixes:**\n- `regex:'pattern'` - Match tag with regex\n\nExample: `subtag(my_sub)` or `subtag(regex: '^my_', another_sub)`",
   name: "Filter nodes by name pattern.\n\nUsed in group filter.\n\n**Prefixes:**\n- `keyword: 'pattern'` - Name contains keyword\n- `regex: 'pattern'` - Match using regex\n\nExample: `name(keyword: 'HK')` or `name(regex: 'US.*')` or `name(node1, node2)`",
   dscp: 'Match by DSCP (Differentiated Services Code Point) value.\n\nExample: `dscp(0x04)`',
-  upstream: 'Match by DNS upstream (used in DNS response routing).\n\nExample: `upstream(googledns) -> accept`',
+  upstream:
+    'Match a server or any member of a named resolver group in DNS response routing.\n\nExample: `upstream(googledns) -> accept`',
   ip: 'Match by IP address (used in DNS response routing).\n\nExample: `ip(geoip:private)`',
   must: 'Wrap a condition to make it mandatory (cannot be overridden).\n\nExample: `must(domain(example.com) -> direct)`',
   tag: 'Match by node tag.\n\nExample: `tag(my_tag)`',

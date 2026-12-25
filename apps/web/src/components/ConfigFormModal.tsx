@@ -10,6 +10,7 @@ import {
   DEFAULT_RESIDENT_RUNTIME_PROFILE,
   RESIDENT_RUNTIME_PROFILES,
   useCreateConfigMutation,
+  useDNSsQuery,
   useGeneralStateQuery,
   useInterfacesQuery,
   usePreviewConfigMutation,
@@ -64,63 +65,16 @@ import {
 } from '~/constants'
 import { useSetValue } from '~/hooks/useSetValue'
 import { deriveTime } from '~/utils'
+import { editFallback, fallbackEndpoint, saveFallback, validFallback } from '~/utils/dnsAddress'
 import { hasDefaultRoutes, interfaceAddressSummary } from '~/utils/interfaces'
 import { DAE_CONFIG_IMPORT_FILE_POLICY, formatUploadByteLimit, validateUploadFile } from '~/utils/upload_policy'
 
+import { rawFallback } from './DNSFormModal/fallbackConflict'
+import { FallbackResolverWarning } from './FallbackResolverWarning'
 import { FormActions } from './FormActions'
 
-const decimalIntegerPattern = /^\d+$/
-const ipv6AddressLiteralPattern = /^[\d:.a-f]+$/i
 const fileExtensionPattern = /\.[^.]+$/
-const fallbackResolverError =
-  'Fallback resolver must be an IP address with port, for example 8.8.8.8:53 or [2001:4860:4860::8888]:53'
-
-function isValidPort(value: string): boolean {
-  if (!decimalIntegerPattern.test(value)) {
-    return false
-  }
-  const port = Number(value)
-  return Number.isInteger(port) && port > 0 && port <= 65535
-}
-
-function isIPv4Literal(value: string): boolean {
-  const parts = value.split('.')
-  return (
-    parts.length === 4 &&
-    parts.every((part) => {
-      if (!decimalIntegerPattern.test(part)) {
-        return false
-      }
-      const octet = Number(part)
-      return Number.isInteger(octet) && octet >= 0 && octet <= 255
-    })
-  )
-}
-
-function isBracketedIPv6AddrPort(value: string): boolean {
-  if (!value.startsWith('[')) {
-    return false
-  }
-  const bracketEnd = value.indexOf(']')
-  if (bracketEnd <= 1 || value[bracketEnd + 1] !== ':') {
-    return false
-  }
-  const host = value.slice(1, bracketEnd)
-  const port = value.slice(bracketEnd + 2)
-  return host.includes(':') && ipv6AddressLiteralPattern.test(host) && isValidPort(port)
-}
-
-function isValidFallbackResolver(value: string): boolean {
-  const trimmed = value.trim()
-  if (isBracketedIPv6AddrPort(trimmed)) {
-    return true
-  }
-  const separator = trimmed.lastIndexOf(':')
-  if (separator <= 0 || trimmed.slice(0, separator).includes(':')) {
-    return false
-  }
-  return isIPv4Literal(trimmed.slice(0, separator)) && isValidPort(trimmed.slice(separator + 1))
-}
+const fallbackResolverError = 'Use an IP address with an optional port, such as 223.5.5.5:53 or [2001:db8::1]:53'
 
 const profileSchema = z.enum(RESIDENT_RUNTIME_PROFILES)
 
@@ -151,7 +105,7 @@ const schema = z.looseObject({
   enableLocalTcpFastRedirect: z.boolean(),
   bandwidthMaxTx: z.string(),
   bandwidthMaxRx: z.string(),
-  fallbackResolver: z.string().trim().min(1, 'Required').refine(isValidFallbackResolver, fallbackResolverError),
+  fallbackResolver: z.string().trim().refine(validFallback, fallbackResolverError),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -236,7 +190,7 @@ function toGlobalInput(data: FormValues, logLevelSteps: ReturnType<typeof GET_LO
     checkInterval: `${checkIntervalSeconds}s`,
     checkTolerance: `${checkToleranceMS}ms`,
     sniffingTimeout: `${sniffingTimeoutMS}ms`,
-    fallbackResolver: fallbackResolver.trim(),
+    fallbackResolver: saveFallback(fallbackResolver),
     ...globalFields,
   }
 }
@@ -290,6 +244,9 @@ export function ConfigFormDrawer({
   const logLevelSteps = GET_LOG_LEVEL_STEPS(t)
   const setValue = useSetValue(setValueOriginal)
   const formValues = useWatch({ control })
+  const resolver = activeTab === 'advanced' ? rawFallback(rawGlobal) : formValues.fallbackResolver
+  const { data: dnsProfiles } = useDNSsQuery(opened && !!resolver?.startsWith('tcp+udp://'))
+  const selectedDNS = dnsProfiles?.dnss.find((item) => item.selected)?.dns.string
 
   const daemon = useGeneralStateQuery().data?.general.dae
   const activeProfile = daemon?.residentRuntimeProfile
@@ -668,12 +625,18 @@ export function ConfigFormDrawer({
                           />
 
                           <Input
+                            data-testid="fallback-resolver"
                             label={t('fallbackResolver')}
-                            description={t('descriptions.config.fallbackResolver')}
-                            value={formValues.fallbackResolver}
-                            onChange={(e) => setValue('fallbackResolver', e.target.value)}
+                            description={
+                              formValues.fallbackResolver && !formValues.fallbackResolver.startsWith('tcp+udp://')
+                                ? t('descriptions.config.legacyFallbackResolver')
+                                : t('descriptions.config.fallbackResolver')
+                            }
+                            value={fallbackEndpoint(formValues.fallbackResolver)}
+                            onChange={(e) => setValue('fallbackResolver', editFallback(e.target.value))}
                             error={errors.fallbackResolver?.message}
                           />
+                          <FallbackResolverWarning resolver={resolver} dns={selectedDNS} />
 
                           <NumberInput
                             label={`${t('checkInterval')} (s)`}
@@ -785,6 +748,7 @@ export function ConfigFormDrawer({
                     <AlertTitle>{t('configEditor.advancedMode')}</AlertTitle>
                     <AlertDescription>{t('configEditor.advancedDesc')}</AlertDescription>
                   </Alert>
+                  <FallbackResolverWarning resolver={resolver} dns={selectedDNS} />
 
                   <div className="flex flex-wrap gap-2">
                     <input
