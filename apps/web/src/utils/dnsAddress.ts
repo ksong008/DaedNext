@@ -27,7 +27,46 @@ export function isDnsAddress(value: string): boolean {
   return host !== '[::]' && !MULTICAST_V6.test(host)
 }
 
+// Bootstrap remains a literal UDP socket. Only the subscription fields
+// accept DNS upstream URLs and names resolved through that socket.
+const DNS_TRANSPORTS = new Set([
+  'udp',
+  'tcp',
+  'udp+tcp',
+  'tcp+udp',
+  'tls',
+  'dot',
+  'https',
+  'doh',
+  'quic',
+  'doq',
+  'h3',
+  'http3',
+])
+const HTTP_TRANSPORTS = new Set(['https', 'doh', 'h3', 'http3'])
+
+const INVALID_CHAR = /[^\x21-\x7E]|['"\\#|`{}]/
+const DNS_URL = /^(?:([a-z0-9+]+):\/\/)?(\[[\da-fA-F:.]+\]|[\w.-]+)(?::(\d{1,5}))?(\/.*)?$/
+const IP_LIKE = /^[\d.]+$/
+const ROOT_DOT = /\.$/
+const LABEL = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i
+
+export function isSubscriptionDns(value: string): boolean {
+  if (isDnsAddress(value)) return true
+  if (value.length > 2048 || INVALID_CHAR.test(value)) return false
+  const parts = DNS_URL.exec(value)
+  if (!parts) return false
+  const [, scheme, host, port, path] = parts
+  if (!scheme && !port) return false
+  if (scheme && !DNS_TRANSPORTS.has(scheme)) return false
+  if (path && !HTTP_TRANSPORTS.has(scheme)) return false
+  if (port && (Number(port) === 0 || Number(port) > 65535)) return false
+  if (host.startsWith('[') || IP_LIKE.test(host)) return isDnsAddress(`${host}:${port ?? '53'}`)
+  const name = host.replace(ROOT_DOT, '')
+  return name.length <= 253 && name.split('.').every((label) => LABEL.test(label))
+}
+
 export const optionalDnsAddress = z
   .string()
   .trim()
-  .refine((value) => !value || isDnsAddress(value))
+  .refine((value) => !value || isSubscriptionDns(value))
