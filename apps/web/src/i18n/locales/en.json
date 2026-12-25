@@ -682,7 +682,7 @@
     "bootstrapDescription": "Resolves DNS upstream hostnames only. Required for hostname upstreams and optional for IP addresses. Use IPv4:port or [IPv6]:port.",
     "bootstrapRequired": "Enter a Bootstrap DNS address to resolve upstream hostnames.",
     "bootstrapQuoteIPv6": "Quote the IPv6 address and port together, for example bootstrap: '[2400:3200::1]:53'.",
-    "bootstrapInvalid": "Enter one valid Bootstrap DNS address, such as 223.5.5.5:53 or [2400:3200::1]:53.",
+    "bootstrapInvalid": "Enter one valid Bootstrap DNS address, such as 119.29.29.29:53 or [2400:3200::1]:53.",
     "invalidConfig": "Check the DNS configuration syntax.",
     "cacheTtl": "Positive cache TTL (seconds)",
     "cacheTtlDescription": "0 follows the upstream TTL. Per-domain TTL settings take precedence.",

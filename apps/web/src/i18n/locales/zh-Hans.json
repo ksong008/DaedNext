@@ -682,7 +682,7 @@
     "bootstrapDescription": "仅用于解析 DNS 上游的域名。使用域名时必填，全部使用 IP 时可留空。支持 IPv4:端口或 [IPv6]:端口。",
     "bootstrapRequired": "检测到域名型上游，请填写 Bootstrap DNS。",
     "bootstrapQuoteIPv6": "请用引号包住 IPv6 地址和端口，例如 bootstrap: '[2400:3200::1]:53'。",
-    "bootstrapInvalid": "请填写一个有效的 Bootstrap DNS 地址，例如 223.5.5.5:53 或 [2400:3200::1]:53。",
+    "bootstrapInvalid": "请填写一个有效的 Bootstrap DNS 地址，例如 119.29.29.29:53 或 [2400:3200::1]:53。",
     "invalidConfig": "请检查 DNS 配置语法。",
     "cacheTtl": "正应答缓存时长（秒）",
     "cacheTtlDescription": "0 表示跟随上游 TTL。按域名设置的 TTL 优先。",

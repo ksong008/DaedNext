@@ -18,6 +18,7 @@ import type {
   SubscriptionListView,
 } from '~/apis/types'
 import { Policy } from '~/apis/types'
+import { DEFAULT_DNS_BOOTSTRAP_LINE } from '~/constants/dns'
 
 // Check if mock mode is enabled
 export const isMockMode = () => import.meta.env.VITE_MOCK_MODE === 'true'
@@ -603,6 +604,7 @@ export const mockDNSs: DNSListView = {
       selected: true,
       dns: {
         string: `# Default DNS configuration
+${DEFAULT_DNS_BOOTSTRAP_LINE}
 upstream {
   googledns: 'tcp+udp://dns.google.com:53'
   alidns: 'udp://dns.alidns.com:53'
@@ -631,6 +633,7 @@ fallback: googledns`,
       selected: false,
       dns: {
         string: `# DoH DNS configuration
+${DEFAULT_DNS_BOOTSTRAP_LINE}
 upstream {
   cloudflare: 'https://cloudflare-dns.com/dns-query'
   google: 'https://dns.google/dns-query'

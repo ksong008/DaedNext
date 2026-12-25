@@ -10,6 +10,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
+import { DEFAULT_DNS_BOOTSTRAP } from '~/constants/dns'
 import {
   createDNSFormDocument,
   editDNSFormDocumentCode,
@@ -151,7 +152,7 @@ export function DNSForm({
           <Input
             label={t('dnsConfig.bootstrap')}
             description={t('dnsConfig.bootstrapDescription')}
-            placeholder="223.5.5.5:53"
+            placeholder={DEFAULT_DNS_BOOTSTRAP}
             value={parsedConfig.bootstrap ?? ''}
             onChange={(event) => setParsedConfig({ ...parsedConfig, bootstrap: event.target.value })}
             withAsterisk={needsBootstrap}

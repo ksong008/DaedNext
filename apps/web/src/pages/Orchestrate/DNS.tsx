@@ -15,6 +15,7 @@ import { Section } from '~/components/Section'
 import { SimpleCard } from '~/components/SimpleCard'
 import { Button } from '~/components/ui/button'
 import { SimpleTooltip } from '~/components/ui/tooltip'
+import { DEFAULT_DNS_BOOTSTRAP_LINE } from '~/constants/dns'
 import { useDisclosure } from '~/hooks'
 import { usePersistentSortOrder } from '~/hooks/usePersistentSortOrder'
 import { appStateAtom } from '~/store'
@@ -80,7 +81,7 @@ export function DNS() {
         title={t('dns')}
         opened={openedCreateDNSFormModal}
         onClose={closeCreateDNSFormModal}
-        initialValues={{ name: '', text: '' }}
+        initialValues={{ name: '', text: DEFAULT_DNS_BOOTSTRAP_LINE }}
         handleSubmit={async (values) => {
           await createDNSMutation.mutateAsync({
             name: values.name,

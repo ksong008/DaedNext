@@ -316,7 +316,7 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     kind: 'property',
     detail: 'Bootstrap DNS',
     documentation: 'Required for DNS upstream hostnames. Use IPv4:port or [IPv6]:port.',
-    insertText: "bootstrap: '${1:223.5.5.5}:53'",
+    insertText: "bootstrap: '${1:119.29.29.29}:53'",
     isSnippet: true,
   },
   {
