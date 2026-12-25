@@ -19,7 +19,7 @@ export function SubscriptionDnsFields({ values, errors, onChange }: Props) {
           <Input
             key={field}
             label={t(field)}
-            placeholder={field === 'fetchDns' ? '223.5.5.5:53' : '[2606:4700:4700::1111]:53'}
+            placeholder={field === 'fetchDns' ? 'https://dns.example/dns-query' : 'tls://dns.example:853'}
             value={values?.[field] ?? ''}
             onChange={(event) => onChange(field, event.target.value)}
             autoComplete="off"
