@@ -126,6 +126,7 @@ routing {
     expect(parsed.responseRules[0].target).toBe('accept')
     expect(parsed.preserved).toEqual({
       upstream: ['# upstream comment', '# keep upstream note', "include_upstreams('private.dae')"],
+      resolver: [],
       routing: ['# routing comment', 'strategy: strict'],
       request: ['# request comment', '# keep request note', 'custom_request_directive()'],
       response: ['# response comment', '# keep response note', 'custom_response_directive()'],

@@ -17,6 +17,8 @@ import {
   updateDNSFormDocumentFromSimple,
 } from './document'
 import { parseCacheDurationInput } from './parser'
+import { ResolverList } from './ResolverList'
+import { aliasNames, changeDnsNames, resolverIssue } from './resolvers'
 import { RoutingList } from './RoutingList'
 import { UpstreamList } from './UpstreamList'
 import { bootstrapRequired, isBootstrapAddress } from './validation'
@@ -56,6 +58,10 @@ export function DNSForm({
     invalidCacheInput.cacheTtl !== undefined || invalidCacheInput.staleRetention !== undefined
 
   const invalidSimpleInput = invalidCacheDuration || invalidBootstrap
+  const invalidResolver = parsedConfig.resolvers.some((group) => resolverIssue(parsedConfig, group))
+  const resolverNames = [...parsedConfig.resolvers.map((group) => group.name), ...aliasNames(parsedConfig)].filter(
+    Boolean,
+  )
 
   const setParsedConfig = (parsed: DNSConfig) => {
     setDocument(updateDNSFormDocumentFromSimple(parsed))
@@ -72,9 +78,9 @@ export function DNSForm({
   // Expose values getter
   useEffect(() => {
     bindGetValues(() => {
-      return mode === 'simple' && invalidSimpleInput ? null : { name, text: document.text }
+      return mode === 'simple' && (invalidSimpleInput || invalidResolver) ? null : { name, text: document.text }
     })
-  }, [bindGetValues, document.text, invalidSimpleInput, mode, name])
+  }, [bindGetValues, document.text, invalidSimpleInput, invalidResolver, mode, name])
 
   const handleModeChange = (newMode: 'simple' | 'code') => {
     if (newMode === mode || (mode === 'simple' && invalidSimpleInput)) return
@@ -162,7 +168,12 @@ export function DNSForm({
           />
           <UpstreamList
             upstreams={parsedConfig.upstreams}
-            onChange={(upstreams) => setParsedConfig({ ...parsedConfig, upstreams })}
+            onChange={(upstreams) => setParsedConfig(changeDnsNames(parsedConfig, { upstreams }))}
+          />
+
+          <ResolverList
+            config={parsedConfig}
+            onChange={(resolvers) => setParsedConfig(changeDnsNames(parsedConfig, { resolvers }))}
           />
 
           <div className="border-t pt-4">
@@ -170,6 +181,7 @@ export function DNSForm({
               type="request"
               rules={parsedConfig.requestRules}
               upstreams={parsedConfig.upstreams}
+              resolvers={resolverNames}
               onChange={(requestRules) => setParsedConfig({ ...parsedConfig, requestRules })}
             />
           </div>
@@ -179,13 +191,14 @@ export function DNSForm({
               type="response"
               rules={parsedConfig.responseRules}
               upstreams={parsedConfig.upstreams}
+              resolvers={resolverNames}
               onChange={(responseRules) => setParsedConfig({ ...parsedConfig, responseRules })}
             />
           </div>
 
           <p className="text-xs text-muted-foreground">{t('dnsConfig.simpleNote')}</p>
 
-          {parsedConfig.others && (
+          {(parsedConfig.others || parsedConfig.preserved.resolver.length > 0) && (
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>{t('dnsConfig.unparsedTitle')}</AlertTitle>

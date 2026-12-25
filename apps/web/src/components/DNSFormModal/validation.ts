@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { isDnsAddress as isBootstrapAddress } from '~/utils/dnsAddress'
 import { InvalidBootstrapDirective, parseDNSConfig } from './parser'
+import { resolverIssue } from './resolvers'
 
 export { isBootstrapAddress }
 
@@ -28,7 +29,13 @@ export interface DNSFormValues {
 
 export interface DNSFormValidationErrors {
   name?: 'required'
-  text?: 'required' | 'bootstrapRequired' | 'bootstrapInvalid' | 'bootstrapQuoteIPv6' | 'invalidConfig'
+  text?:
+    | 'required'
+    | 'bootstrapRequired'
+    | 'bootstrapInvalid'
+    | 'bootstrapQuoteIPv6'
+    | 'invalidConfig'
+    | ReturnType<typeof resolverIssue>
 }
 
 export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationErrors {
@@ -46,6 +53,14 @@ export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationE
       errors.text = 'bootstrapInvalid'
     } else if (!config.bootstrap && bootstrapRequired(config)) {
       errors.text = 'bootstrapRequired'
+    } else {
+      for (const group of config.resolvers) {
+        const issue = resolverIssue(config, group)
+        if (issue) {
+          errors.text = issue
+          break
+        }
+      }
     }
   } catch (error) {
     errors.text = error instanceof InvalidBootstrapDirective ? error.reason : 'invalidConfig'

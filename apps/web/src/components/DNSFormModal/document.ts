@@ -4,12 +4,14 @@ import { generateDNSConfig, parseDNSConfig } from './parser'
 
 const EMPTY_DNS_CONFIG: DNSConfig = {
   upstreams: [],
+  resolvers: [],
   requestRules: [],
   responseRules: [],
   others: '',
   wrappedInDNSBlock: false,
   preserved: {
     upstream: [],
+    resolver: [],
     routing: [],
     request: [],
     response: [],

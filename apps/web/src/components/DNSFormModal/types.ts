@@ -2,6 +2,17 @@ export interface Upstream {
   id: string
   name: string
   link: string
+  referenceName?: string
+}
+
+export type ResolverStrategy = 'parallel' | 'staggered' | 'ordered'
+
+export interface ResolverGroup {
+  id: string
+  name: string
+  strategy: ResolverStrategy
+  members: string[]
+  referenceName?: string
 }
 
 export interface RoutingRule {
@@ -12,6 +23,7 @@ export interface RoutingRule {
 
 export interface DNSPreservedLines {
   upstream: string[]
+  resolver: string[]
   routing: string[]
   request: string[]
   response: string[]
@@ -22,6 +34,7 @@ export interface DNSConfig {
   cacheTtl?: number
   staleRetention?: number
   upstreams: Upstream[]
+  resolvers: ResolverGroup[]
   requestRules: RoutingRule[]
   responseRules: RoutingRule[]
   others: string // Stores content that cannot be structured, e.g. global settings or comments

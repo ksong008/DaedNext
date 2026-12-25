@@ -61,7 +61,7 @@ export interface ParseResult {
 
 // Known section names
 export const SECTION_NAMES = ['global', 'subscription', 'node', 'dns', 'group', 'routing']
-export const SUBSECTION_NAMES = ['upstream', 'routing', 'request', 'response', 'fixed_domain_ttl']
+export const SUBSECTION_NAMES = ['upstream', 'resolver', 'routing', 'request', 'response', 'fixed_domain_ttl']
 
 // Known keywords for validation
 export const GLOBAL_PARAMS = [
@@ -237,7 +237,7 @@ export function parseDocument(text: string): ParseResult {
           kind = 'subscription'
         } else if (parent.name === 'node') {
           kind = 'node'
-        } else if (parent.name === 'upstream') {
+        } else if (parent.name === 'upstream' || parent.name === 'resolver') {
           kind = 'upstream'
         }
 
