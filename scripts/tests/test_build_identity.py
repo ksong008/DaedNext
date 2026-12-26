@@ -7,16 +7,48 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_prebuilt_release import expected_binary_version, hashes, validate_identity, verified_assets
-from product_build_identity import craftls_product_features
+from product_build_identity import craftls_product_features, daemon_package
+
+
+def daemon_metadata(*names):
+    return {
+        "workspace_members": list(names),
+        "packages": [
+            {"id": name, "name": name, "targets": [{"name": "daed", "kind": ["bin"]}]}
+            for name in names
+        ],
+    }
 
 
 class BuildIdentityTests(unittest.TestCase):
+    def test_daemon_package_accepts_new_and_legacy_workspaces(self):
+        with TemporaryDirectory() as temporary:
+            core = Path(temporary)
+            (core / "Cargo.toml").touch()
+            for name in ("daemon", "dae-daemon"):
+                metadata = daemon_metadata("daemon", "dae-daemon")
+                metadata["workspace_members"] = [name]
+                with self.subTest(name=name), patch("product_build_identity.subprocess.check_output", return_value=json.dumps(metadata)):
+                    self.assertEqual(daemon_package(core)["name"], name)
+
+    def test_daemon_package_rejects_missing_ambiguous_or_wrong_target(self):
+        wrong = daemon_metadata("daemon")
+        wrong["packages"][0]["targets"][0]["kind"] = ["lib"]
+        with TemporaryDirectory() as temporary:
+            core = Path(temporary)
+            (core / "Cargo.toml").touch()
+            for metadata in (daemon_metadata(), daemon_metadata("daemon", "dae-daemon"), wrong):
+                with self.subTest(metadata=metadata), patch("product_build_identity.subprocess.check_output", return_value=json.dumps(metadata)):
+                    with self.assertRaisesRegex(ValueError, "Expected one"):
+                        daemon_package(core)
+
     def test_defaults_and_extra_features_both_reach_identity(self):
-        metadata = {"packages": [{"name": "dae-daemon", "features": {
+        metadata = daemon_metadata("daemon")
+        metadata["packages"][0]["features"] = {
             "default": ["product-api", "allocator-jemalloc", "tls"],
             "tls": ["craftls-tls"],
             "native-ebpf": ["dep:loader"],
-        }}]}
+        }
         with TemporaryDirectory() as temporary:
             core = Path(temporary)
             (core / "Cargo.toml").touch()
