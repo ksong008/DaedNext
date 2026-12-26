@@ -9,12 +9,18 @@ This guide covers how to build daed from source code.
 | Tool                                       | Version    | Required |
 | ------------------------------------------ | ---------- | -------- |
 | [Node.js](https://nodejs.org/)             | >= 22.12.0 | ✅       |
-| [pnpm](https://pnpm.io/)                   | >= 9       | ✅       |
-| [Rust](https://www.rust-lang.org/)         | stable     | ✅       |
+| [pnpm](https://pnpm.io/)                   | 10.24.0    | ✅       |
+| [Rust](https://www.rust-lang.org/)         | 1.101.0    | ✅       |
 | [Clang](https://clang.llvm.org/)           | >= 15      | ✅       |
 | [LLVM](https://llvm.org/)                  | >= 15      | ✅       |
 | [Make](https://www.gnu.org/software/make/) | Latest     | ✅       |
 | GNU binutils (`readelf`)                   | Current    | ✅       |
+
+Use the pnpm version in `package.json`. In the DaeNext checkout, run
+`rustup toolchain install` to install the compiler and `rust-src` specified in
+`rust-toolchain.toml`. The native eBPF build uses that toolchain. Install
+`bpf-linker` and the [native build dependencies](../README.md#build-from-source)
+before running Make.
 
 ---
 
@@ -30,7 +36,7 @@ This will:
 
 1. Install frontend dependencies
 2. Build the frontend assets
-3. Compile the Rust `daed` binary from the DaeNext Cargo workspace
+3. Compile the `daed` binary from the core workspace’s `daemon` package
 4. Verify static PIE linkage and copy the `daed` binary
 
 Make checks `./DaeNext`, then nearby `DaeNext-boringssl` and `DaeNext` directories.
@@ -38,6 +44,14 @@ Set `RUST_WORKSPACE` to select another checkout.
 
 ```bash
 make RUST_WORKSPACE=/path/to/DaeNext
+```
+
+Make reads Cargo metadata to select `-p daemon --bin daed`. Older cores use
+`-p dae-daemon --bin daed`. Both produce the same executable name. To check
+the selected package without compiling, run the following from the Web checkout.
+
+```bash
+python3 scripts/product_build_identity.py /path/to/DaeNext --package
 ```
 
 The version identity records both checkout commits and the product features
