@@ -49,7 +49,8 @@ DAED_PRODUCT_TARGET ?= $(if $(TARGET_OS),$(TARGET_OS)-$(TARGET_ARCH)$(if $(CPU_L
 DAED_PRODUCT_VERSION ?= daed rust-native product version=$(VERSION) ui=$(DAED_UI_COMMIT)$(DAED_UI_DIRTY) core=$(RUST_WORKSPACE_COMMIT)$(RUST_WORKSPACE_DIRTY) target=$(DAED_PRODUCT_TARGET) features=$(DAED_PRODUCT_FEATURES)
 # Keep the checked feature/target selection identical to the product build.
 # Customize RUST_FEATURES/RUST_TARGET instead of bypassing the gate with raw args.
-override RUST_BUILD_ARGS = --manifest-path $(RUST_MANIFEST) --locked -p dae-daemon --bin daed --release
+override RUST_DAEMON_PACKAGE = $(or $(shell python3 scripts/product_build_identity.py "$(RUST_WORKSPACE)" --package),$(error Unable to identify the daed package))
+override RUST_BUILD_ARGS = --manifest-path $(RUST_MANIFEST) --locked -p $(RUST_DAEMON_PACKAGE) --bin daed --release
 ifneq ($(strip $(RUST_BUILD_STD)),)
 override RUST_BUILD_ARGS += -Z build-std=$(RUST_BUILD_STD)
 endif

@@ -159,16 +159,15 @@ docker compose up -d
 
 ## Build From Source
 
-The default product build creates a Rust-native `daed` binary by building the
-WebUI first, then compiling `dae-daemon --bin daed` from the DaeNext Cargo
-workspace.
+The Makefile builds the WebUI first, then compiles the Rust-native
+`daed` binary from the DaeNext workspace. It selects `-p daemon --bin daed`
+for the current core and `-p dae-daemon --bin daed` for older checkouts.
 
 Prerequisites:
 
 - [Node.js](https://nodejs.org/) >= 22.12.0
 - [pnpm](https://pnpm.io/) 10.x
-- [Rust](https://www.rust-lang.org/) stable
-- Rust nightly with `rust-src` for native eBPF builds
+- [Rust](https://www.rust-lang.org/) as pinned by the core workspace, with `rust-src` for native eBPF builds
 - `clang`, `llvm`, and `bpf-linker`
 - CMake, Perl, `pkg-config`, libelf development headers, and a C/C++ compiler
 
@@ -208,7 +207,7 @@ TCP-TLS and QUIC providers.
 | `RUST_WORKSPACE`                        | auto-detected    | Path to the DaeNext Cargo workspace.                                                                                    |
 | `RUST_TARGET`                           | Cargo or host    | Rust target triple. Cross builds also require the matching Rust target, linker, C compiler, C++ compiler, and archiver. |
 | `RUST_TARGET_DIR`                       | `DaeNext/target` | Cargo cache/output directory. Use a different directory for each target or CPU level when builds run concurrently.      |
-| `RUST_FEATURES`                         | `native-ebpf`    | Additional `dae-daemon` Cargo features. This does not disable default features.                                         |
+| `RUST_FEATURES`                         | `native-ebpf`    | Additional `daemon` Cargo features. This does not disable default features.                                             |
 | `RUSTFLAGS`                             | static PIE       | Additional Rust compiler flags. Release jobs use it to select the CPU baseline with `-C target-cpu=...`.                |
 | `CARGO_PROFILE_RELEASE_LTO`             | `fat`            | Selects the default Fat LTO release profile; override only for a controlled comparison build.                           |
 | `CARGO_PROFILE_RELEASE_CODEGEN_UNITS`   | `1`              | Selects the default release codegen-unit count; override only for a controlled comparison build.                        |

@@ -7,13 +7,25 @@ import re
 import subprocess
 
 
-def product_features(core, extra=""):
+def daemon_package(core):
     core = Path(core).resolve()
     metadata = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
         "--manifest-path", str(core / "Cargo.toml"),
     ], cwd=core, text=True))
-    features = next(p["features"] for p in metadata["packages"] if p["name"] == "dae-daemon")
+    members = set(metadata["workspace_members"])
+    candidates = [
+        p for p in metadata["packages"]
+        if p["id"] in members and p["name"] in {"daemon", "dae-daemon"}
+        and any(t["name"] == "daed" and "bin" in t["kind"] for t in p["targets"])
+    ]
+    if len(candidates) != 1:
+        raise ValueError(f"Expected one daemon or dae-daemon package providing --bin daed in {core}")
+    return candidates[0]
+
+
+def product_features(core, extra=""):
+    features = daemon_package(core)["features"]
     pending = ["default", *filter(None, re.split(r"[,\s]+", extra))]
     enabled = set()
     while pending:
@@ -40,5 +52,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("core", type=Path)
     parser.add_argument("--features", default="")
+    parser.add_argument("--package", action="store_true", help="Print the Cargo package that builds daed")
     args = parser.parse_args()
-    print(",".join(product_features(args.core, args.features)))
+    try:
+        if args.package:
+            print(daemon_package(args.core)["name"])
+        else:
+            print(",".join(product_features(args.core, args.features)))
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"Product build identity check failed: {error}") from error
