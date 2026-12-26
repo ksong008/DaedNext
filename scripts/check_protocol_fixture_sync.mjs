@@ -16,10 +16,10 @@ const metadata = JSON.parse(
   }),
 )
 const dataplane = metadata.packages.filter(
-  (pkg) => pkg.name === 'dae-resident-dataplane' && metadata.workspace_members.includes(pkg.id),
+  (pkg) => ['dataplane', 'dae-resident-dataplane'].includes(pkg.name) && metadata.workspace_members.includes(pkg.id),
 )
 if (dataplane.length !== 1) {
-  throw new Error('Expected exactly one dae-resident-dataplane workspace member')
+  throw new Error('Expected exactly one dataplane workspace member')
 }
 const coreFixture = resolve(
   dirname(dataplane[0].manifest_path),
