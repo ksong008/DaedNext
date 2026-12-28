@@ -271,6 +271,7 @@
   "disconnected": "disconnected",
   "display name": "Display Name",
   "routingSimple": {
+    "customRules": "Simple mode cannot preserve all of these rules or comments. Edit them in advanced mode.",
     "label": "Routing Mode",
     "note": "Changing simple mode will replace current routing rules.",
     "gfw": "GFW Mode",

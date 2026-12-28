@@ -271,6 +271,7 @@
   "disconnected": "未连接",
   "display name": "展示名",
   "routingSimple": {
+    "customRules": "当前规则包含简单模式无法保留的内容，请在进阶模式中编辑。",
     "label": "路由模式",
     "note": "切换简单模式会覆盖当前路由规则。",
     "gfw": "GFW 模式",
