@@ -28,6 +28,7 @@ import {
   useSubscriptionsSummaryQuery,
 } from '~/apis'
 import { webQueryKeys } from '~/apis/query_cache'
+import { PoolStatus } from '~/components/PoolStatus'
 import { DraggableResourceType, ORCHESTRATE_SECTION_IDS, QUERY_KEY_NODE_LATENCY } from '~/constants'
 import {
   usePersistentGroupSortOrders,
@@ -434,6 +435,13 @@ export function OrchestratePage() {
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
+      {(!activeWorkspacePanel || activeWorkspacePanel === 'group' || activeWorkspacePanel === 'subscription') && (
+        <PoolStatus
+          daemon={generalStateQuery?.general.dae}
+          groups={sortedGroupSummaries}
+          onEdit={openSummaryGroupEdit}
+        />
+      )}
       {activeWorkspacePanel === 'log' ? (
         <section
           id={ORCHESTRATE_SECTION_IDS.log}

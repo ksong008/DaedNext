@@ -12,6 +12,7 @@ import {
   useUpdateSubscriptionMutation,
   useUpdateSubscriptionsMutation,
 } from '~/apis'
+import { APIResponseError } from '~/apis/client'
 import { DuplicateSubscriptionTagError } from '~/apis/subscription_import'
 import { EditSubscriptionFormModal } from '~/components/EditSubscriptionFormModal'
 import { ImportResourceFormModal } from '~/components/ImportResourceFormModal'
@@ -20,6 +21,7 @@ import { Section } from '~/components/Section'
 import { SortableSubscriptionCard } from '~/components/SortableSubscriptionCard'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '~/components/ui/accordion'
 import { Button } from '~/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from '~/components/ui/dialog'
 import { SimpleTooltip } from '~/components/ui/tooltip'
 import { UpdateSubscriptionAction } from '~/components/UpdateSubscriptionAction'
 import { useDisclosure } from '~/hooks'
@@ -68,6 +70,24 @@ export function SubscriptionResource({
   }>()
   const qrCodeModalRef = useRef<QRCodeModalRef>(null)
   const removeSubscriptionsMutation = useRemoveSubscriptionsMutation()
+  const [removal, setRemoval] = useState<{ id: string; confirmation: string; names: string }>()
+  function removeSource(id: string, confirmation?: string) {
+    removeSubscriptionsMutation.mutate(
+      { ids: [id], confirmation },
+      {
+        onError(error) {
+          if (error instanceof APIResponseError && error.deletion)
+            setRemoval({
+              id,
+              confirmation: error.deletion.confirmation,
+              names: error.deletion.groups.map((g) => g.name).join('、'),
+            })
+          else setRemoval(undefined)
+        },
+        onSuccess: () => setRemoval(undefined),
+      },
+    )
+  }
   const importSubscriptionsMutation = useImportSubscriptionsMutation()
   const updateSubscriptionsMutation = useUpdateSubscriptionsMutation()
   const updateSubscriptionMutation = useUpdateSubscriptionMutation()
@@ -201,7 +221,7 @@ export function SubscriptionResource({
                       <UpdateSubscriptionAction id={subscriptionID} loading={updateSubscriptionsMutation.isPending} />
                     </Fragment>
                   }
-                  onRemove={() => removeSubscriptionsMutation.mutate([subscriptionID])}
+                  onRemove={() => removeSource(subscriptionID)}
                 >
                   <div className="flex flex-wrap items-center gap-2 text-xs opacity-70">
                     <span>{dayjs(updatedAt).format('YYYY-MM-DD HH:mm:ss')}</span>
@@ -272,6 +292,28 @@ export function SubscriptionResource({
           await updateSubscriptionMutation.mutateAsync(values)
         }}
       />
+      <Dialog
+        open={!!removal}
+        onOpenChange={(v) => {
+          if (!v) setRemoval(undefined)
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>{t('groupPicker.sync')}</DialogTitle>
+          <p>{t('groupPicker.deleteWarning', { names: removal?.names })}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRemoval(undefined)}>
+              {t('confirmModal.cancel')}
+            </Button>
+            <Button
+              disabled={removeSubscriptionsMutation.isPending}
+              onClick={() => removal && removeSource(removal.id, removal.confirmation)}
+            >
+              {t('confirmModal.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Section>
   )
 }

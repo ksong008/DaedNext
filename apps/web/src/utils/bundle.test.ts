@@ -1,7 +1,7 @@
-import type {DAEBundle} from '~/apis/types';
+import type { DAEBundle } from '~/apis/types'
 
 import { describe, expect, it } from 'vitest'
-import {  Policy } from '~/apis/types'
+import { Policy } from '~/apis/types'
 
 import { createBundleDiffPreview } from './bundle'
 
@@ -72,6 +72,18 @@ describe('createBundleDiffPreview', () => {
     const nodeDiff = preview.collections.find((item) => item.key === 'nodes')
     expect(nodeDiff?.changed).toContain('node')
     expect(nodeDiff?.changedDetails[0]?.changes.some((item) => item.includes('address'))).toBe(true)
+  })
+
+  it('shows opt-in fixed updates and treats an absent flag as strict', () => {
+    const current = makeBundle()
+    const incoming = makeBundle({ schemaVersion: 4 })
+    current.groups[0].subscriptionBindings = []
+    incoming.groups[0].subscriptionBindings = []
+    incoming.groups[0].followSubscriptionUpdates = false
+    expect(createBundleDiffPreview(current, incoming).hasChanges).toBe(false)
+    incoming.groups[0].followSubscriptionUpdates = true
+    const groups = createBundleDiffPreview(current, incoming).collections.find((item) => item.key === 'groups')
+    expect(groups?.changedDetails[0]?.changes.some((item) => item.includes('followSubscriptionUpdates'))).toBe(true)
   })
 
   it('reports no changes for identical bundles', () => {

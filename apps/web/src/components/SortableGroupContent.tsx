@@ -26,6 +26,7 @@ interface GroupSubscription {
     tag?: string | null
     link: string
   }
+  nameFilter?: import('~/apis/types').SubscriptionNameFilter | null
   nameFilterRegex?: string | null
   matchedCount: number
   matchedNodes: Array<{
@@ -163,6 +164,7 @@ function GroupDropZone({
 }
 
 export function SortableGroupContent({
+  fixed = false,
   groupId,
   nodes,
   subscriptions,
@@ -176,6 +178,7 @@ export function SortableGroupContent({
   onOpenAddSubscriptions,
 }: {
   groupId: string
+  fixed?: boolean
   nodes: GroupNode[]
   subscriptions: GroupSubscription[]
   nodeLatencies?: Record<string, NodeLatencyProbeResult>
@@ -264,48 +267,72 @@ export function SortableGroupContent({
         })}
       </GroupDropZone>
 
-      <GroupDropZone
-        droppableId={`${groupId}-subscriptions`}
-        type="SUBSCRIPTION"
-        label={t('groupPicker.subscriptionGroupLabel')}
-        count={subscriptions.length}
-        collapsed={collapsed}
-        open={effectiveExpandedSections.includes('subscription')}
-        onOpen={onExpand}
-        onToggle={() => toggleSection('subscription')}
-        addButtonLabel={t('groupPicker.openSubscriptionPicker')}
-        onAdd={onOpenAddSubscriptions}
-        emptyLabel={t('empty')}
-      >
-        {sortedSubscriptions.map(({ subscription, nameFilterRegex, matchedCount, matchedNodes }, index) => (
-          <SortableResourceBadge
-            key={subscription.id}
-            id={`${groupId}-sub-${subscription.id}`}
-            index={index}
-            name={subscription.tag || subscription.link}
-            meta={
-              nameFilterRegex
-                ? `${t('groupPicker.subscriptionPreviewMatchedCount', { count: matchedCount })} · /${nameFilterRegex}/`
-                : t('groupPicker.subscriptionPreviewMatchedCount', { count: matchedCount })
-            }
-            onRemove={() => onDelSubscription(subscription.id)}
-          >
-            <div className="flex flex-col gap-1 text-xs">
-              {nameFilterRegex && <span>{t('groupPicker.subscriptionRegexTooltip', { regex: nameFilterRegex })}</span>}
-              <span>{t('groupPicker.subscriptionPreviewMatchedCount', { count: matchedCount })}</span>
-              {matchedNodes.length > 0 && (
-                <span className="opacity-80">
-                  {matchedNodes
-                    .slice(0, 5)
-                    .map((node) => node.name)
-                    .join(', ')}
-                  {matchedNodes.length > 5 && ` +${matchedNodes.length - 5}`}
-                </span>
-              )}
-            </div>
-          </SortableResourceBadge>
-        ))}
-      </GroupDropZone>
+      {fixed ? (
+        <p className="p-2 text-xs text-muted-foreground">{t('groupPicker.fixedOnly')}</p>
+      ) : (
+        <GroupDropZone
+          droppableId={`${groupId}-subscriptions`}
+          type="SUBSCRIPTION"
+          label={t('groupPicker.subscriptionGroupLabel')}
+          count={subscriptions.length}
+          collapsed={collapsed}
+          open={effectiveExpandedSections.includes('subscription')}
+          onOpen={onExpand}
+          onToggle={() => toggleSection('subscription')}
+          addButtonLabel={t(
+            subscriptions.length ? 'groupPicker.editSubscriptionPicker' : 'groupPicker.openSubscriptionPicker',
+          )}
+          onAdd={onOpenAddSubscriptions}
+          emptyLabel={t('empty')}
+        >
+          {sortedSubscriptions.map(
+            ({ subscription, nameFilter, nameFilterRegex, matchedCount, matchedNodes }, index) => (
+              <SortableResourceBadge
+                key={subscription.id}
+                id={`${groupId}-sub-${subscription.id}`}
+                index={index}
+                name={subscription.tag || subscription.link}
+                meta={
+                  nameFilter
+                    ? t('groupPicker.filteredCount', { count: matchedCount })
+                    : nameFilterRegex
+                      ? `${t('groupPicker.subscriptionPreviewMatchedCount', { count: matchedCount })} · /${nameFilterRegex}/`
+                      : t('groupPicker.subscriptionPreviewMatchedCount', { count: matchedCount })
+                }
+                onRemove={() => onDelSubscription(subscription.id)}
+              >
+                <div className="flex flex-col gap-1 text-xs">
+                  {nameFilter && (
+                    <span className="break-all">
+                      {[
+                        nameFilter.include,
+                        nameFilter.exclude && `!(${nameFilter.exclude})`,
+                        nameFilter.protocols?.join(' / '),
+                        nameFilter.condition && JSON.stringify(nameFilter.condition),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
+                  {nameFilterRegex && (
+                    <span>{t('groupPicker.subscriptionRegexTooltip', { regex: nameFilterRegex })}</span>
+                  )}
+                  <span>{t('groupPicker.subscriptionPreviewMatchedCount', { count: matchedCount })}</span>
+                  {matchedNodes.length > 0 && (
+                    <span className="opacity-80">
+                      {matchedNodes
+                        .slice(0, 5)
+                        .map((node) => node.name)
+                        .join(', ')}
+                      {matchedNodes.length > 5 && ` +${matchedNodes.length - 5}`}
+                    </span>
+                  )}
+                </div>
+              </SortableResourceBadge>
+            ),
+          )}
+        </GroupDropZone>
+      )}
     </div>
   )
 }

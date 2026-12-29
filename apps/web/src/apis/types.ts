@@ -107,7 +107,21 @@ export interface SubscriptionSummaryResource {
   nodeCount: number
 }
 
+export type NameCondition =
+  | { nameRegex: string }
+  | { protocol: string }
+  | { all: NameCondition[] }
+  | { any: NameCondition[] }
+  | { not: NameCondition }
+export interface SubscriptionNameFilter {
+  version: 1
+  include?: string
+  exclude?: string
+  protocols?: string[]
+  condition?: NameCondition
+}
 export interface GroupSubscriptionResource {
+  nameFilter?: SubscriptionNameFilter | null
   nameFilterRegex?: string | null
   matchedCount: number
   subscription: {
@@ -121,7 +135,31 @@ export interface GroupSubscriptionResource {
   matchedNodes: NodeResource[]
 }
 
-export interface GroupResource {
+export type PoolPreset = 'info_nodes' | 'high_multiplier'
+export interface PoolFilter {
+  version: 1
+  rules: Omit<SubscriptionNameFilter, 'version'>[]
+  globalExclude: { presets: PoolPreset[]; regex: string }
+}
+export interface PoolFields {
+  subscriptionScope?: 'selected' | 'all'
+  nodeFilter?: PoolFilter | null
+  excludedSubscriptionIds?: number[]
+}
+export interface FixedWarning {
+  changeId: string
+  updatedAt: string
+  changedFields: ('address' | 'port' | 'protocol' | 'auth' | 'parameters')[]
+}
+export interface PoolState extends PoolFields {
+  followSubscriptionUpdates?: boolean
+  pendingWarning?: FixedWarning | null
+  dormantSourceFilters?: DAEBundleGroupSubscription[]
+  fixedIssue?: string | null
+  referenced?: boolean
+  inputVersion?: number
+}
+export interface GroupResource extends PoolState {
   id: string
   name: string
   version: number
@@ -132,6 +170,7 @@ export interface GroupResource {
 }
 
 export interface GroupSummarySubscriptionResource {
+  nameFilter?: SubscriptionNameFilter | null
   nameFilterRegex?: string | null
   matchedCount: number
   subscription: {
@@ -145,7 +184,7 @@ export interface GroupSummarySubscriptionResource {
   sampleMatchedNodes: NodeResource[]
 }
 
-export interface GroupSummaryResource {
+export interface GroupSummaryResource extends PoolState {
   id: string
   name: string
   policy: Policy
@@ -318,10 +357,12 @@ export interface DAEBundleNode {
 
 export interface DAEBundleGroupSubscription {
   subscriptionId: number
+  nameFilter?: SubscriptionNameFilter | null
   nameFilterRegex?: string | null
 }
 
-export interface DAEBundleGroup {
+export interface DAEBundleGroup extends PoolFields {
+  followSubscriptionUpdates?: boolean
   id: number
   name: string
   policy: Policy
@@ -526,6 +567,7 @@ export interface RuntimeRevisionSection {
 }
 
 export interface RuntimeRevisionIdentity {
+  blockedGroups?: string[]
   config?: RuntimeRevisionSection | null
   dns?: RuntimeRevisionSection | null
   routing?: RuntimeRevisionSection | null

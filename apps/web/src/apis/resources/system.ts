@@ -128,8 +128,9 @@ export function useGeneralStateQuery() {
   const apiClient = useAPIClient()
   const enabled = useAuthenticatedQueryEnabled()
 
-  return useQuery({
+  return useQuery<GeneralStateView>({
     queryKey: webQueryKeys.general.state(),
+    refetchInterval: (query) => (query.state.data?.general.dae.runtimeRevision?.pending ? 5000 : 30000),
     queryFn: async ({ signal }): Promise<GeneralStateView> => {
       const state = await apiClient.get<GeneralStateAPI>('/general/state', { view: 'telemetry' }, { signal })
       return adaptGeneralStateView(state)

@@ -9,6 +9,7 @@ export function invalidateChangedSubscriptionResources(queryClient: QueryInvalid
     webQueryKeys.subscription.expanded(),
     webQueryKeys.node.subscriptionBackedList(),
     webQueryKeys.node.latency(),
+    webQueryKeys.group.previews(),
     webQueryKeys.group.summary(),
     webQueryKeys.group.expanded(),
     webQueryKeys.general.state(),

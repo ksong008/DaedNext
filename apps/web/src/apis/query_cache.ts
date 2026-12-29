@@ -50,6 +50,7 @@ export const webQueryKeys = {
     root: () => rootKey(QUERY_KEY_GROUP),
     summary: () => childKey(QUERY_KEY_GROUP, 'summary'),
     expanded: () => childKey(QUERY_KEY_GROUP, 'expanded'),
+    previews: () => childKey(QUERY_KEY_GROUP, 'subscription-preview'),
     subscriptionPreview: (subscriptionIDs: readonly string[], nameFilterRegex: string) =>
       childKey(QUERY_KEY_GROUP, 'subscription-preview', [...subscriptionIDs], nameFilterRegex),
   },

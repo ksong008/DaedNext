@@ -1,4 +1,5 @@
 import type { APIClientInterface } from './client'
+import type { DAEBundleGroupSubscription, PoolFields } from './types'
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import { useAPIClient } from '~/contexts'
@@ -14,35 +15,53 @@ const GROUP_SUBSCRIPTION_FILTER_PREVIEW_CACHE_TIME_MS = 30_000
 
 interface GroupSubscriptionFilterPreviewNodeAPI {
   id: number
-  link: string
+  link?: string
   name: string
   protocol: string
   transport?: string | null
 }
 
-interface GroupSubscriptionFilterPreviewAPI {
+interface FilterCounts {
+  totalCount?: number
+  excludedCount?: number
+  protocols?: string[]
+  sampleExcludedNodes?: Array<{ name: string; protocol: string }>
+}
+interface FilterResult {
+  poolVersion?: number
+  filterVersion?: number
+  finalCount?: number
+  inputVersion?: number
+  validationError?: string | null
+  warning?: { group: string; message: string } | null
+}
+interface GroupSubscriptionFilterPreviewAPI extends FilterResult {
   matchedCount: number
-  items: Array<{
-    subscriptionId: number
-    matchedCount: number
-    sampleMatchedNodes: GroupSubscriptionFilterPreviewNodeAPI[]
-    sampleTruncated: boolean
-  }>
+  items: Array<
+    FilterCounts & {
+      subscriptionId: number
+      matchedCount: number
+      sampleMatchedNodes: GroupSubscriptionFilterPreviewNodeAPI[]
+      sampleTruncated: boolean
+    }
+  >
 }
 
-export interface GroupSubscriptionFilterPreview {
+export interface GroupSubscriptionFilterPreview extends FilterResult {
   matchedCount: number
-  items: Array<{
-    subscriptionID: string
-    matchedCount: number
-    sampleMatchedNodes: Array<{
-      id: string
-      title: string
-      protocol: string
-      transport?: string
-    }>
-    sampleTruncated: boolean
-  }>
+  items: Array<
+    FilterCounts & {
+      subscriptionID: string
+      matchedCount: number
+      sampleMatchedNodes: Array<{
+        id: string
+        title: string
+        protocol: string
+        transport?: string
+      }>
+      sampleTruncated: boolean
+    }
+  >
 }
 
 export async function requestGroupSubscriptionFilterPreview(
@@ -50,26 +69,39 @@ export async function requestGroupSubscriptionFilterPreview(
   subscriptionIDs: string[],
   nameFilterRegex: string,
   signal: AbortSignal,
+  proposal?: FilterProposal,
 ): Promise<GroupSubscriptionFilterPreview> {
   const data = await apiClient.post<GroupSubscriptionFilterPreviewAPI>(
     GROUP_SUBSCRIPTION_FILTER_PREVIEW_PATH,
-    {
-      subscriptionIds: subscriptionIDs,
-      nameFilterRegex: nameFilterRegex || null,
-    },
+    proposal
+      ? { filterVersion: proposal.subscriptionScope ? 3 : 2, ...proposal }
+      : {
+          subscriptionIds: subscriptionIDs,
+          nameFilterRegex: nameFilterRegex || null,
+        },
     undefined,
     { signal },
   )
   return {
+    filterVersion: data.filterVersion,
+    poolVersion: data.poolVersion,
+    finalCount: data.finalCount,
+    warning: data.warning,
+    validationError: data.validationError,
+    inputVersion: data.inputVersion,
     matchedCount: data.matchedCount,
     items: data.items.map((item) => ({
       subscriptionID: toID(item.subscriptionId),
+      protocols: item.protocols,
+      excludedCount: item.excludedCount,
+      totalCount: item.totalCount,
+      sampleExcludedNodes: item.sampleExcludedNodes,
       matchedCount: item.matchedCount,
       sampleMatchedNodes: item.sampleMatchedNodes.map((node) => ({
         id: toID(node.id),
         title: node.name,
         protocol: node.protocol,
-        transport: resolveNodeTransport(node.link, node.protocol, node.transport) ?? undefined,
+        transport: resolveNodeTransport(node.link ?? '', node.protocol, node.transport) ?? undefined,
       })),
       sampleTruncated: item.sampleTruncated,
     })),
@@ -98,20 +130,29 @@ function abortReason(signal: AbortSignal) {
   return signal.reason ?? new Error('group subscription preview aborted')
 }
 
+export interface FilterProposal extends PoolFields {
+  groupId: string
+  expectedVersion: number
+  bindings: DAEBundleGroupSubscription[]
+}
 export function useGroupSubscriptionFilterPreviewQuery(
   subscriptionIDs: string[],
   nameFilterRegex: string,
   enabled = true,
+  proposal?: FilterProposal,
 ) {
   const apiClient = useAPIClient()
   const token = useStore(tokenAtom)
-  const queryEnabled = enabled && subscriptionIDs.length > 0 && (isMockMode() || !!token)
+  const queryEnabled = enabled && (proposal || subscriptionIDs.length > 0) && (isMockMode() || !!token)
 
   return useQuery({
-    queryKey: webQueryKeys.group.subscriptionPreview(subscriptionIDs, nameFilterRegex),
+    queryKey: webQueryKeys.group.subscriptionPreview(
+      subscriptionIDs,
+      proposal ? JSON.stringify(proposal) : nameFilterRegex,
+    ),
     queryFn: async ({ signal }) => {
       await waitForGroupSubscriptionFilterPreviewDebounce(signal)
-      return requestGroupSubscriptionFilterPreview(apiClient, subscriptionIDs, nameFilterRegex, signal)
+      return requestGroupSubscriptionFilterPreview(apiClient, subscriptionIDs, nameFilterRegex, signal, proposal)
     },
     enabled: queryEnabled,
     retry: false,

@@ -76,6 +76,7 @@ export function useOrchestrateDrag({
           id: groupId,
           nodeIDs: [nodeId],
           expectedVersion: group.version,
+          expectedInputVersion: group.inputVersion,
         })
       } else {
         groupAddNodesMutation.mutate({ id: groupId, nodeIDs: [nodeId] })
@@ -292,7 +293,13 @@ export function useOrchestrateDrag({
         if (sourceDroppableId === 'subscription-list') {
           const subId = draggableId.replace('subscription-', '')
           const targetGroup = getGroupById(fallbackGroupId)
-          if (targetGroup && !hasGroupSubscription(fallbackGroupId, subId)) {
+          if (
+            targetGroup &&
+            targetGroup.policy !== Policy.Fixed &&
+            targetGroup.subscriptionScope !== 'all' &&
+            !targetGroup.nodeFilter &&
+            !hasGroupSubscription(fallbackGroupId, subId)
+          ) {
             groupAddSubscriptionsMutation.mutate({ id: fallbackGroupId, subscriptionIDs: [subId] })
             return
           }
@@ -326,10 +333,17 @@ export function useOrchestrateDrag({
           if (parsed && sourceGroupId !== fallbackGroupId) {
             const targetGroup = getGroupById(fallbackGroupId)
             const sourceBinding = getGroupSubscriptionBinding(sourceGroupId, parsed.itemId)
-            if (targetGroup && !hasGroupSubscription(fallbackGroupId, parsed.itemId)) {
+            if (
+              targetGroup &&
+              targetGroup.policy !== Policy.Fixed &&
+              targetGroup.subscriptionScope !== 'all' &&
+              !targetGroup.nodeFilter &&
+              !hasGroupSubscription(fallbackGroupId, parsed.itemId)
+            ) {
               groupAddSubscriptionsMutation.mutate({
                 id: fallbackGroupId,
                 subscriptionIDs: [parsed.itemId],
+                nameFilter: sourceBinding?.nameFilter,
                 nameFilterRegex: sourceBinding?.nameFilterRegex ?? null,
               })
               return
@@ -421,10 +435,17 @@ export function useOrchestrateDrag({
         if (parsed) {
           const targetGroup = getGroupById(destGroupId)
           const sourceBinding = getGroupSubscriptionBinding(sourceGroupId, parsed.itemId)
-          if (targetGroup && !hasGroupSubscription(destGroupId, parsed.itemId)) {
+          if (
+            targetGroup &&
+            targetGroup.policy !== Policy.Fixed &&
+            targetGroup.subscriptionScope !== 'all' &&
+            !targetGroup.nodeFilter &&
+            !hasGroupSubscription(destGroupId, parsed.itemId)
+          ) {
             groupAddSubscriptionsMutation.mutate({
               id: destGroupId,
               subscriptionIDs: [parsed.itemId],
+              nameFilter: sourceBinding?.nameFilter,
               nameFilterRegex: sourceBinding?.nameFilterRegex ?? null,
             })
           }
@@ -447,7 +468,13 @@ export function useOrchestrateDrag({
       const targetGroupId = confirmedDestDroppableId.replace('-subscriptions', '')
       const targetGroup = getGroupById(targetGroupId)
 
-      if (targetGroup && !hasGroupSubscription(targetGroupId, subId)) {
+      if (
+        targetGroup &&
+        targetGroup.policy !== Policy.Fixed &&
+        targetGroup.subscriptionScope !== 'all' &&
+        !targetGroup.nodeFilter &&
+        !hasGroupSubscription(targetGroupId, subId)
+      ) {
         groupAddSubscriptionsMutation.mutate({ id: targetGroupId, subscriptionIDs: [subId] })
       }
       return

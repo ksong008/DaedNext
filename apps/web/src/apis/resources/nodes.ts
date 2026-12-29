@@ -102,9 +102,9 @@ export function useNodeCapabilities() {
     }
 
     return [
-      `TCP ${  item.tcp}`,
-      `UDP ${  item.udpReason ?? item.udp}`,
-      `${t('nodeProbe')  } ${  item.probe}`,
+      `TCP ${item.tcp}`,
+      `UDP ${item.udpReason ?? item.udp}`,
+      `${t('nodeProbe')} ${item.probe}`,
       item.carrier,
     ].join(' · ')
   }
@@ -179,11 +179,20 @@ export function useUpdateNodeMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ id, newLink }: { id: string; newLink: string }) => {
+    mutationFn: async ({
+      id,
+      newLink,
+      fixedConfirmation,
+    }: {
+      id: string
+      newLink: string
+      fixedConfirmation?: string
+    }) => {
       const node = await apiClient.put<{ id: number; name: string; tag?: string | null; link: string }>(
         `/nodes/${id}`,
         {
           link: newLink,
+          fixedConfirmation,
         },
       )
       void capabilities.warn([newLink])
@@ -197,6 +206,9 @@ export function useUpdateNodeMutation() {
     onSuccess: () => {
       void invalidateQueryKeys(queryClient, [
         webQueryKeys.node.list(),
+        webQueryKeys.node.subscriptionBackedList(),
+        webQueryKeys.subscription.expanded(),
+        webQueryKeys.group.previews(),
         webQueryKeys.group.summary(),
         webQueryKeys.group.expanded(),
         webQueryKeys.general.state(),

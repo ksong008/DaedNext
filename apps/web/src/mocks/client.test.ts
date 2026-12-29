@@ -174,4 +174,31 @@ describe('mock API client group resource mutations', () => {
     expect(bindingAfterRefresh?.matchedCount).toBe(1)
     expect(bindingAfterRefresh?.matchedNodes[0]?.name).toContain('Refresh')
   })
+
+  it('previews and replaces protocol and name conditions with a version check', async () => {
+    const client = new MockAPIClient('')
+    const before = await client.get<{ items: Array<{ version: number }> }>('/groups')
+    const expectedVersion = before.items[0].version
+    const nameFilter = {
+      version: 1,
+      include: '(?i)germany',
+      exclude: 'expired',
+      protocols: ['shadowsocks'],
+      condition: { all: [{ protocol: 'shadowsocks' }, { not: { nameRegex: 'Refresh' } }] },
+    }
+    const proposal = { filterVersion: 2, expectedVersion, bindings: [{ subscriptionId: 2, nameFilter }] }
+    const preview = await client.post<{ items: Array<{ sampleMatchedNodes: unknown[] }> }>(
+      '/groups/subscription-preview',
+      { ...proposal, groupId: '1' },
+    )
+    expect(preview).toMatchObject({ filterVersion: 2, matchedCount: 1, items: [{ matchedCount: 1 }] })
+    expect(preview.items[0].sampleMatchedNodes[0]).not.toHaveProperty('link')
+    await client.put('/groups/1/subscriptions', proposal)
+    await expect(client.put('/groups/1/subscriptions', proposal)).rejects.toThrow('Group changed')
+    const groups = await client.get<{ items: unknown[] }>('/groups', { summary: true })
+    expect(groups.items[0]).toMatchObject({
+      version: expectedVersion + 1,
+      subscriptions: [{ nameFilter, matchedCount: 1 }],
+    })
+  })
 })

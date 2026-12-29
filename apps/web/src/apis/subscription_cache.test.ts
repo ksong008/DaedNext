@@ -15,6 +15,7 @@ describe('invalidateChangedSubscriptionResources', () => {
       ['subscription', 'expanded'],
       ['node', 'subscription-backed'],
       ['nodeLatency'],
+      ['group', 'subscription-preview'],
       ['group', 'summary'],
       ['group', 'expanded'],
       ['general', 'state'],
