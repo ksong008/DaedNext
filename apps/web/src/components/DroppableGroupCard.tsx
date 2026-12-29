@@ -45,10 +45,6 @@ export function DroppableGroupCard({
     }
   }, [isEditing])
 
-  useEffect(() => {
-    setEditValue(name)
-  }, [name])
-
   const handleStartEdit = () => {
     setEditValue(name)
     setIsEditing(true)

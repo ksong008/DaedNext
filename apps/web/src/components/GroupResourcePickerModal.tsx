@@ -4,7 +4,7 @@ import type { GroupResource, GroupSummaryResource, PoolFilter, PoolPreset } from
 import type { GroupPickerSelectionMode } from '~/components/group_picker_selection'
 import { Search } from 'lucide-react'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGroupSubscriptionFilterPreviewQuery, useReplaceGroupSubscriptionsMutation } from '~/apis'
 import { draftBindings, filterDraft, poolDocument, poolDrafts } from '~/apis/subscription_filters'
@@ -55,25 +55,20 @@ interface SelectionDialogProps {
   initialSelectedIds?: string[]
   allowEmptySubmit?: boolean
   selectionMode?: GroupPickerSelectionMode
-  resetKey: string
   layout: SelectionDialogLayout
   onSubmit: (ids: string[]) => Promise<void>
 }
 
-function useWindowedItems<T>(items: T[], initialSize: number, resetKey: string) {
-  const [visibleCount, setVisibleCount] = useState(initialSize)
+function usePickerSearch() {
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PICKER_ITEM_WINDOW_SIZE)
 
-  useEffect(() => {
-    setVisibleCount(initialSize)
-  }, [initialSize, resetKey])
-
-  const visibleItems = useMemo(() => items.slice(0, visibleCount), [items, visibleCount])
-
-  return {
-    visibleItems,
-    hasMore: visibleCount < items.length,
-    showMore: () => setVisibleCount((current) => Math.min(current + initialSize, items.length)),
+  function search(value: string) {
+    setQuery(value)
+    setLimit(PICKER_ITEM_WINDOW_SIZE)
   }
+
+  return { query, search, limit, showMore: () => setLimit((size) => size + PICKER_ITEM_WINDOW_SIZE) }
 }
 
 function ExpandWindowButton({
@@ -109,19 +104,12 @@ function SelectionDialog({
   initialSelectedIds = [],
   allowEmptySubmit = false,
   selectionMode = 'multiple',
-  resetKey,
   layout,
   onSubmit,
 }: SelectionDialogProps) {
   const { t } = useTranslation()
-  const [query, setQuery] = useState('')
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const initialSelectedKey = initialSelectedIds.join('\u0000')
-
-  useEffect(() => {
-    setQuery('')
-    setSelectedIds(initialSelectedKey ? initialSelectedKey.split('\u0000') : [])
-  }, [initialSelectedKey, opened, resetKey])
+  const { query, search, limit, showMore } = usePickerSearch()
+  const [selectedIds, setSelectedIds] = useState(() => initialSelectedIds)
 
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -134,11 +122,8 @@ function SelectionDialog({
         .some((value) => value!.toLowerCase().includes(normalizedQuery)),
     )
   }, [items, query])
-  const {
-    visibleItems: visibleFilteredItems,
-    hasMore: hasMoreFilteredItems,
-    showMore: showMoreFilteredItems,
-  } = useWindowedItems(filteredItems, PICKER_ITEM_WINDOW_SIZE, `${opened ? 'open' : 'closed'}:${resetKey}:${query}`)
+  const visibleFilteredItems = useMemo(() => filteredItems.slice(0, limit), [filteredItems, limit])
+  const hasMoreFilteredItems = filteredItems.length > limit
 
   const selectedCount = selectedIds.length
   const isSubscriptionChipLayout = layout === 'subscription-chip'
@@ -149,8 +134,6 @@ function SelectionDialog({
 
   const handleClose = () => {
     onClose()
-    setQuery('')
-    setSelectedIds([])
   }
 
   const handleSubmit = async () => {
@@ -175,7 +158,7 @@ function SelectionDialog({
         <ScrollableDialogBody className="flex flex-col gap-4">
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => search(e.target.value)}
             placeholder={searchPlaceholder}
             icon={<Search className="h-4 w-4" />}
           />
@@ -286,7 +269,7 @@ function SelectionDialog({
                   <ExpandWindowButton
                     visibleCount={visibleFilteredItems.length}
                     totalCount={filteredItems.length}
-                    onClick={showMoreFilteredItems}
+                    onClick={showMore}
                   />
                 )}
               </>
@@ -346,6 +329,7 @@ export function GroupAddNodesModal({
 
   return (
     <SelectionDialog
+      key={JSON.stringify([resetKey, opened, initialSelectedIds])}
       opened={opened}
       onClose={onClose}
       title={title ?? t('groupPicker.addNodesTitle', { name: groupName })}
@@ -358,7 +342,6 @@ export function GroupAddNodesModal({
       allowEmptySubmit={allowEmptySubmit}
       selectionMode={selectionMode}
       loading={loading}
-      resetKey={resetKey}
       layout="node-card"
       onSubmit={onSubmit}
     />
@@ -378,7 +361,7 @@ interface SubscriptionPickerProps {
 }
 export function GroupAddSubscriptionsModal(props: SubscriptionPickerProps) {
   if (!props.opened || !props.group) return null
-  return <SubscriptionPicker key={props.group.id} {...props} group={props.group} />
+  return <SubscriptionPicker key={JSON.stringify([props.group.id, props.resetKey])} {...props} group={props.group} />
 }
 
 function SubscriptionPicker({
@@ -389,13 +372,12 @@ function SubscriptionPicker({
   title,
   submitLabel,
   group,
-  resetKey,
   removeId,
 }: Omit<SubscriptionPickerProps, 'group'> & { group: GroupResource | GroupSummaryResource }) {
   const { t } = useTranslation()
   const mutation = useReplaceGroupSubscriptionsMutation()
   const loading = mutation.isPending
-  const [query, setQuery] = useState('')
+  const { query, search, limit, showMore } = usePickerSearch()
   const [all, setAll] = useState(group.subscriptionScope === 'all')
   const [excluded, setExcluded] = useState(() => [
     ...new Set([...(group.excludedSubscriptionIds ?? []).map(String), ...(removeId ? [removeId] : [])]),
@@ -430,11 +412,8 @@ function SubscriptionPicker({
         .some((value) => value!.toLowerCase().includes(normalizedQuery)),
     )
   }, [items, query])
-  const {
-    visibleItems: visibleFilteredItems,
-    hasMore: hasMoreFilteredItems,
-    showMore: showMoreFilteredItems,
-  } = useWindowedItems(filteredItems, PICKER_ITEM_WINDOW_SIZE, `${opened ? 'open' : 'closed'}:${resetKey}:${query}`)
+  const visibleFilteredItems = useMemo(() => filteredItems.slice(0, limit), [filteredItems, limit])
+  const hasMoreFilteredItems = filteredItems.length > limit
 
   const selectedItems = useMemo(() => items.filter((item) => selectedIds.includes(item.id)), [items, selectedIds])
 
@@ -567,7 +546,7 @@ function SubscriptionPicker({
           )}
           <Input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => search(e.target.value)}
             placeholder={t('groupPicker.searchSubscriptionsPlaceholder')}
             icon={<Search className="h-4 w-4" />}
           />
@@ -629,7 +608,7 @@ function SubscriptionPicker({
                   <ExpandWindowButton
                     visibleCount={visibleFilteredItems.length}
                     totalCount={filteredItems.length}
-                    onClick={showMoreFilteredItems}
+                    onClick={showMore}
                   />
                 )}
               </>

@@ -22,9 +22,12 @@ export function SubscriptionFilterEditor({
           placeholder="(?i)HK|香港"
         />
         <details open={value.exclude.length > 0 || undefined}>
-          <summary className="cursor-pointer text-sm">{t('groupPicker.optionalExclude')}</summary>
+          <summary className="cursor-pointer text-sm leading-none font-medium">
+            {t('groupPicker.optionalExclude')}
+          </summary>
           <Input
-            label={t('groupPicker.excludeFilter')}
+            aria-label={t('groupPicker.excludeFilter')}
+            wrapperClassName="pt-2"
             value={value.exclude}
             onChange={(e) => onChange({ ...value, exclude: e.target.value })}
             placeholder="过期|到期|维护"

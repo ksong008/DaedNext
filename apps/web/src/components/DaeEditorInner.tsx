@@ -28,7 +28,7 @@ export function DaeEditorInner({
 }: Omit<DaeEditorProps, 'active'>) {
   const colorScheme = useStore(colorSchemeAtom)
   const dynamicCompletionItems = useStore(dynamicCompletionItemsAtom)
-  const [, forceUpdate] = useState({})
+  const [themesReady, setThemesReady] = useState(isShikiReady)
   const monacoRef = useRef<Monaco | null>(null)
   const lspSyncRef = useRef<{ dispose: () => void } | null>(null)
   const lspOwnerRef = useRef<{ dispose: () => void } | null>(null)
@@ -72,8 +72,8 @@ export function DaeEditorInner({
 
       if (!isShikiReady()) {
         await applyShikiThemes(monacoInstance)
-        forceUpdate({})
       }
+      setThemesReady(isShikiReady())
 
       const lspOwner = await acquireLsp(monacoInstance)
       if (retiredRef.current) {
@@ -99,7 +99,7 @@ export function DaeEditorInner({
     [configType, dynamicCompletionItems],
   )
 
-  const theme = isShikiReady()
+  const theme = themesReady
     ? colorScheme === 'dark'
       ? EDITOR_THEME_DARK
       : EDITOR_THEME_LIGHT

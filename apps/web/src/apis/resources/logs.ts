@@ -73,7 +73,7 @@ export function useClearLogsMutation() {
       return apiClient.delete<{ cleared: boolean }>('/logs')
     },
     onSuccess: () => {
-      void invalidateQueryKeys(queryClient, [webQueryKeys.log.items()])
+      void queryClient.resetQueries({ queryKey: webQueryKeys.log.items() })
     },
   })
 }

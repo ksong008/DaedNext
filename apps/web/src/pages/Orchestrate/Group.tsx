@@ -14,7 +14,7 @@ import { Draggable, Droppable } from '@hello-pangea/dnd'
 import { useStore } from '@nanostores/react'
 
 import { Settings2, Table2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useGroupAddNodesMutation,
@@ -53,14 +53,14 @@ interface NodePickerCandidate {
 export function GroupResource({
   highlight,
   draggingResource,
-  dragDestinationDroppableId,
-  hoveredGroupId,
+  expandedGroupIds,
+  setGroupExpanded,
   nodeLatencies,
 }: {
   highlight?: boolean
   draggingResource?: DraggingResource | null
-  dragDestinationDroppableId?: string | null
-  hoveredGroupId?: string | null
+  expandedGroupIds: ReadonlySet<string>
+  setGroupExpanded: (groupId: string, expanded: boolean) => void
   nodeLatencies?: Record<string, NodeLatencyProbeResult>
 }) {
   const { t } = useTranslation()
@@ -82,7 +82,6 @@ export function GroupResource({
   const { data: subscriptionsQuery } = useSubscriptionsQuery()
   const [addingNodesGroupId, setAddingNodesGroupId] = useState<string | null>(null)
   const [addingSubscriptionsGroupId, setAddingSubscriptionsGroupId] = useState<string | null>(null)
-  const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(() => new Set())
 
   // Determine which accordion sections should be auto-expanded based on drag type
   const autoExpandValue = useMemo(() => {
@@ -109,37 +108,6 @@ export function GroupResource({
     [subscriptionsQuery?.subscriptions],
   )
   const groupSortOrder = appState.groupSortableKeys as string[]
-
-  const setGroupExpanded = useCallback((groupId: string, expanded: boolean) => {
-    setExpandedGroupIds((current) => {
-      const isExpanded = current.has(groupId)
-      if (isExpanded === expanded) return current
-
-      const next = new Set(current)
-      if (expanded) {
-        next.add(groupId)
-      } else {
-        next.delete(groupId)
-      }
-      return next
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!dragDestinationDroppableId) return
-
-    if (dragDestinationDroppableId.endsWith('-nodes')) {
-      setGroupExpanded(dragDestinationDroppableId.replace('-nodes', ''), true)
-    } else if (dragDestinationDroppableId.endsWith('-subscriptions')) {
-      setGroupExpanded(dragDestinationDroppableId.replace('-subscriptions', ''), true)
-    }
-  }, [dragDestinationDroppableId, setGroupExpanded])
-
-  useEffect(() => {
-    if (hoveredGroupId) {
-      setGroupExpanded(hoveredGroupId, true)
-    }
-  }, [hoveredGroupId, setGroupExpanded])
 
   const addingNodesGroup = useMemo(
     () => groups.find((group) => group.id === addingNodesGroupId) || null,

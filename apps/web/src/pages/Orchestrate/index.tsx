@@ -28,6 +28,7 @@ import {
   useSubscriptionsSummaryQuery,
 } from '~/apis'
 import { webQueryKeys } from '~/apis/query_cache'
+import { mergeLatencySnapshot } from '~/apis/resources/latency_result'
 import { PoolStatus } from '~/components/PoolStatus'
 import { DraggableResourceType, ORCHESTRATE_SECTION_IDS, QUERY_KEY_NODE_LATENCY } from '~/constants'
 import {
@@ -111,10 +112,6 @@ export function OrchestratePage() {
   const { data: groupsQuery } = useGroupsQuery(fullGroupQueryEnabled)
   const { data: subscriptionSummariesQuery } = useSubscriptionsSummaryQuery()
   const { data: subscriptionsQuery } = useSubscriptionsQuery(fullSubscriptionQueryEnabled)
-
-  const [manualLatencyProbeOverrides, setManualLatencyProbeOverrides] = useState<
-    Record<string, NodeLatencyProbeResult>
-  >({})
 
   // Use persistent store for sort order
   const appState = useStore(appStateAtom)
@@ -209,20 +206,13 @@ export function OrchestratePage() {
 
   const latencyVisible = !activeWorkspacePanel || ['node', 'group', 'subscription'].includes(activeWorkspacePanel)
   const nodeLatenciesQuery = useNodeLatenciesQuery(nodeLatencyRefetchIntervalMs, nodeLatenciesEnabled && latencyVisible)
-  const canonicalLatencies = useMemo(() => {
+  const nodeLatencies = useMemo(() => {
     const byId: Record<string, NodeLatencyProbeResult> = Object.create(null)
     for (const result of nodeLatenciesQuery.data ?? []) {
       byId[result.id] = result
     }
     return byId
   }, [nodeLatenciesQuery.data])
-  const nodeLatencies = useMemo(
-    () =>
-      Object.keys(manualLatencyProbeOverrides).length === 0
-        ? canonicalLatencies
-        : { ...canonicalLatencies, ...manualLatencyProbeOverrides },
-    [canonicalLatencies, manualLatencyProbeOverrides],
-  )
   const lastLatencyProbeAt = useMemo(() => {
     let latestTestedAt: string | null = null
 
@@ -270,17 +260,9 @@ export function OrchestratePage() {
 
   const mergeNodeLatencyResults = useCallback(
     (results: NodeLatencyProbeResult[]) => {
-      setManualLatencyProbeOverrides((previousResults) => {
-        const nextResults = { ...previousResults }
-        for (const result of results) {
-          nextResults[result.id] = result
-        }
-        return nextResults
-      })
-
       queryClient.setQueryData<NodeLatencyProbeResult[]>(QUERY_KEY_NODE_LATENCY, (previousResults = []) => {
         const resultMap = new Map(previousResults.map((result) => [result.id, result]))
-        for (const result of results) {
+        for (const result of mergeLatencySnapshot(previousResults, results)) {
           resultMap.set(result.id, result)
         }
         return Array.from(resultMap.values())
@@ -349,37 +331,6 @@ export function OrchestratePage() {
     onTerminal: refreshLatencyDependentViews,
   })
 
-  useEffect(() => {
-    setManualLatencyProbeOverrides((previousResults) => {
-      const entries = Object.entries(previousResults)
-      if (entries.length === 0) return previousResults
-      const visibleNodeIdSet = new Set(allLatencyProbeNodeIds)
-      let changed = false
-      const nextResults: Record<string, NodeLatencyProbeResult> = {}
-
-      for (const [id, result] of entries) {
-        if (!visibleNodeIdSet.has(id)) {
-          changed = true
-          continue
-        }
-
-        const canonicalResult = canonicalLatencies[id]
-        if (canonicalResult && canonicalResult.testedAt && result.testedAt) {
-          const canonicalTime = Date.parse(canonicalResult.testedAt)
-          const overrideTime = Date.parse(result.testedAt)
-          if (!Number.isNaN(canonicalTime) && !Number.isNaN(overrideTime) && canonicalTime >= overrideTime) {
-            changed = true
-            continue
-          }
-        }
-
-        nextResults[id] = result
-      }
-
-      return changed ? nextResults : previousResults
-    })
-  }, [allLatencyProbeNodeIds, canonicalLatencies])
-
   const sortedGroupSummaryIds = groupSortOrder
 
   const sortedGroupSummaries = useMemo(() => {
@@ -400,7 +351,7 @@ export function OrchestratePage() {
     return sortedGroupIds.map((id) => groupMap.get(id)).filter(Boolean) as typeof groups
   }, [groups, sortedGroupIds])
 
-  const { draggingResource, dragDestinationDroppableId, hoveredGroupId, onDragStart, onDragUpdate, onDragEnd } =
+  const { draggingResource, expandedGroupIds, setGroupExpanded, onDragStart, onDragUpdate, onDragEnd } =
     useOrchestrateDrag({
       groupsQuery,
       sortedNodeIds,
@@ -511,8 +462,8 @@ export function OrchestratePage() {
                 <GroupResourcePanel
                   highlight={!!draggingResource}
                   draggingResource={draggingResource}
-                  dragDestinationDroppableId={dragDestinationDroppableId}
-                  hoveredGroupId={hoveredGroupId}
+                  expandedGroupIds={expandedGroupIds}
+                  setGroupExpanded={setGroupExpanded}
                   nodeLatencies={nodeLatencies}
                 />
               </LazyDragDropContext>

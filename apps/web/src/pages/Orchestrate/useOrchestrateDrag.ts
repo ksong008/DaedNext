@@ -21,6 +21,7 @@ function arrayMove<T>(array: T[], from: number, to: number): T[] {
   return newArray
 }
 
+const GROUP_DROP_TARGET_PATTERN = /^(.+)-(?:nodes|subscriptions)$/
 const GROUP_NODE_ITEM_ID_PATTERN = /^(.+)-node-(.+)$/
 const GROUP_SUBSCRIPTION_ITEM_ID_PATTERN = /^(.+)-sub-(.+)$/
 interface OrchestrateDragOptions {
@@ -42,8 +43,22 @@ export function useOrchestrateDrag({
   const groupReplaceNodesMutation = useGroupReplaceNodesMutation()
   const [draggingResource, setDraggingResource] = useState<DraggingResource | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [dragDestinationDroppableId, setDragDestinationDroppableId] = useState<string | null>(null)
-  const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
+  const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(() => new Set())
+  const setGroupExpanded = useCallback((groupId: string, expanded: boolean) => {
+    setExpandedGroupIds((current) => {
+      const isExpanded = current.has(groupId)
+      if (isExpanded === expanded) return current
+
+      const next = new Set(current)
+      if (expanded) {
+        next.add(groupId)
+      } else {
+        next.delete(groupId)
+      }
+      return next
+    })
+  }, [])
+
   const autoScrollFrameRef = useRef<number | null>(null)
   const draggingActiveRef = useRef(false)
   const edgeAutoScrollEnabledRef = useRef(false)
@@ -174,8 +189,6 @@ export function useOrchestrateDrag({
 
     if (!isDragging) {
       edgeAutoScrollEnabledRef.current = false
-      hoveredGroupIdRef.current = null
-      setHoveredGroupId(null)
       stopEdgeAutoScroll()
       return
     }
@@ -192,7 +205,7 @@ export function useOrchestrateDrag({
 
       if (hoveredGroupIdRef.current !== nextHoveredGroupId) {
         hoveredGroupIdRef.current = nextHoveredGroupId
-        setHoveredGroupId(nextHoveredGroupId)
+        if (nextHoveredGroupId) setGroupExpanded(nextHoveredGroupId, true)
       }
 
       if (edgeAutoScrollEnabledRef.current) {
@@ -207,7 +220,7 @@ export function useOrchestrateDrag({
       window.removeEventListener('mousemove', handlePointerMove)
       window.removeEventListener('pointermove', handlePointerMove)
     }
-  }, [ensureEdgeAutoScroll, isDragging, stopEdgeAutoScroll])
+  }, [ensureEdgeAutoScroll, isDragging, setGroupExpanded, stopEdgeAutoScroll])
 
   useEffect(() => () => stopEdgeAutoScroll(), [stopEdgeAutoScroll])
 
@@ -216,9 +229,7 @@ export function useOrchestrateDrag({
     const droppableId = start.source.droppableId
 
     setIsDragging(true)
-    setDragDestinationDroppableId(null)
     hoveredGroupIdRef.current = null
-    setHoveredGroupId(null)
     edgeAutoScrollEnabledRef.current = true
     ensureEdgeAutoScroll()
 
@@ -259,11 +270,11 @@ export function useOrchestrateDrag({
 
   const onDragUpdate = useCallback(
     (update: DragUpdate) => {
-      const nextDroppableId = update.destination?.droppableId ?? null
-      setDragDestinationDroppableId((current) => (current === nextDroppableId ? current : nextDroppableId))
+      const groupId = update.destination?.droppableId.match(GROUP_DROP_TARGET_PATTERN)?.[1]
+      if (groupId && !groupId.startsWith('subscription-')) setGroupExpanded(groupId, true)
       ensureEdgeAutoScroll()
     },
-    [ensureEdgeAutoScroll],
+    [ensureEdgeAutoScroll, setGroupExpanded],
   )
 
   const onDragEnd = (result: DropResult) => {
@@ -272,8 +283,6 @@ export function useOrchestrateDrag({
 
     setIsDragging(false)
     setDraggingResource(null)
-    setDragDestinationDroppableId(null)
-    setHoveredGroupId(null)
     hoveredGroupIdRef.current = null
     edgeAutoScrollEnabledRef.current = false
     stopEdgeAutoScroll()
@@ -490,5 +499,5 @@ export function useOrchestrateDrag({
     }
   }
 
-  return { draggingResource, dragDestinationDroppableId, hoveredGroupId, onDragStart, onDragUpdate, onDragEnd }
+  return { draggingResource, expandedGroupIds, setGroupExpanded, onDragStart, onDragUpdate, onDragEnd }
 }

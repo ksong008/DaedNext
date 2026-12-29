@@ -2,7 +2,7 @@ import type { PersistentSortableKeys } from '~/store'
 import type { GroupSortMembership } from '~/utils/sort_order'
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
 import { enqueueGroupSortStateWrite } from '~/apis/group_sort_storage'
 import { webQueryKeys } from '~/apis/query_cache'
@@ -39,7 +39,6 @@ export function useServerGroupSortState(): boolean {
   const endpointURL = useStore(endpointURLAtom)
   const token = useStore(tokenAtom)
   const authScope = useMemo(() => authStorageScope(endpointURL, token), [endpointURL, token])
-  const [ready, setReady] = useState(false)
   const hydratedScopeRef = useRef<string | null>(null)
   const hydratedRawRef = useRef<string | null>(null)
   const lastPersistedRef = useRef<string | null>(null)
@@ -59,6 +58,8 @@ export function useServerGroupSortState(): boolean {
     staleTime: 0,
   })
 
+  const ready = storageQuery.isSuccess || storageQuery.isError
+
   useEffect(() => {
     if (!storageQuery.isSuccess) return
     const raw = storageQuery.data ?? ''
@@ -76,7 +77,6 @@ export function useServerGroupSortState(): boolean {
 
     appStateAtom.setKey('groupSortableKeys', nextState.groupSortableKeys)
     groupSortOrdersAtom.set(nextState.groupSortOrders)
-    setReady(true)
 
     if (!remoteState) {
       lastEnqueuedRef.current = serialized
@@ -91,13 +91,14 @@ export function useServerGroupSortState(): boolean {
   }, [apiClient, authScope, storageQuery.data, storageQuery.isSuccess])
 
   useEffect(() => {
-    if (!storageQuery.isError || hydratedScopeRef.current === authScope) return
-    hydratedScopeRef.current = authScope
-    setReady(true)
-  }, [authScope, storageQuery.isError])
-
-  useEffect(() => {
-    if (!ready || hydratedScopeRef.current !== authScope) return
+    // Hydration can replace both stores during this commit. Never persist
+    // the stale render or another account's fallback after a failed read.
+    if (!storageQuery.isSuccess || hydratedScopeRef.current !== authScope) return
+    if (
+      appStateAtom.get().groupSortableKeys !== appState.groupSortableKeys ||
+      groupSortOrdersAtom.get() !== groupSortOrders
+    )
+      return
     const state = createGroupSortState(appState.groupSortableKeys, groupSortOrders)
     const serialized = serializeGroupSortState(state)
     if (serialized === lastPersistedRef.current || serialized === lastEnqueuedRef.current) return
@@ -113,7 +114,7 @@ export function useServerGroupSortState(): boolean {
         })
     }, 120)
     return () => window.clearTimeout(timer)
-  }, [apiClient, appState.groupSortableKeys, authScope, groupSortOrders, ready])
+  }, [apiClient, appState.groupSortableKeys, authScope, groupSortOrders, storageQuery.isSuccess])
 
   return ready
 }
