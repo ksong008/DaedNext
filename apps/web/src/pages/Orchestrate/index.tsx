@@ -422,7 +422,11 @@ export function OrchestratePage() {
           className="h-[calc(100dvh-9rem)] min-h-[28rem] sm:h-[calc(100dvh-7.75rem)] sm:min-h-[32rem]"
         >
           <Suspense fallback={<PanelLoadingFallback />}>
-            <LogResourcePanel />
+            <LogResourcePanel
+              nodes={nodes}
+              subscriptionNodes={subscriptionBackedNodes}
+              subscriptions={subscriptionSummaries}
+            />
           </Suspense>
         </section>
       ) : !activeWorkspacePanel ? (

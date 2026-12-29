@@ -154,6 +154,8 @@ let mockLogSettings = {
   minMaxBytes: 5 * 1024 * 1024,
   maxMaxBytes: 200 * 1024 * 1024,
 }
+const logWordSeparator = /\s+/
+let mockGeneration = 1
 let mockLogs = [
   {
     id: 1,
@@ -590,7 +592,15 @@ export class MockAPIClient implements APIClientInterface {
       case 'GET /runtime/log-level':
         return { level: mockRuntimeLogLevel } as T
       case 'GET /logs':
-        return { items: filterMockLogs(query) } as T
+        return {
+          items: filterMockLogs(query),
+          generation: String(mockGeneration),
+          visibleCount: mockLogs.length,
+          earliestId: mockLogs[0]?.id ?? 0,
+          latestId: mockLogs.at(-1)?.id ?? 0,
+          droppedCount: 0,
+          lastExitSummary: null,
+        } as T
       case 'GET /logs/settings':
         return mockLogSettings as T
       case 'GET /geodata':
@@ -966,6 +976,7 @@ export class MockAPIClient implements APIClientInterface {
     }
 
     if (method === 'DELETE' && path === '/logs') {
+      mockGeneration++
       mockLogs = []
       return { cleared: true } as T
     }
@@ -1127,13 +1138,37 @@ function filterMockLogs(query?: QueryRecord) {
   const keyword = String(query?.q || '').toLowerCase()
   const limit = toQueryNumber(query?.limit, 500)
   return mockLogs
-    .filter((entry) => level === 'all' || !level || entry.level === level)
     .filter((entry) => {
-      if (!keyword) return true
-      const fields = Object.entries(entry.fields || {})
-        .map(([key, value]) => `${key}=${value}`)
-        .join(' ')
-      return `${entry.message} ${fields}`.toLowerCase().includes(keyword)
+      const levels = ['panic', 'fatal', 'error', 'warn', 'info', 'debug', 'trace']
+      if (
+        level !== 'all' &&
+        (level.endsWith('+') ? levels.indexOf(entry.level) > levels.indexOf(level.slice(0, -1)) : level !== entry.level)
+      )
+        return false
+      if (
+        query?.category &&
+        query.category !== 'all' &&
+        (entry.fields as Record<string, string | undefined> | undefined)?.category !== query.category
+      )
+        return false
+      const ts = Date.parse(entry.ts) / 1000
+      if (
+        ts < Number(query?.from ?? 0) ||
+        ts > Number(query?.to ?? Infinity) ||
+        entry.id >= Number(query?.before_id ?? Infinity)
+      )
+        return false
+      return keyword
+        .split(logWordSeparator)
+        .every(
+          (word) =>
+            (!word.includes('=') && entry.message.toLowerCase().includes(word)) ||
+            Object.entries(entry.fields ?? {}).some(([k, v]) =>
+              word.includes('=')
+                ? `${k}=${v}`.toLowerCase() === word
+                : k.toLowerCase().includes(word) || String(v).toLowerCase().includes(word),
+            ),
+        )
     })
     .slice(-limit)
 }

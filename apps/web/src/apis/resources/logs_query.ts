@@ -1,5 +1,5 @@
 import type { APIClientInterface } from '../client'
-import type { LogEntry } from '../types'
+import type { LogRange, LogSnapshot } from '../types'
 import { queryOptions } from '@tanstack/react-query'
 import { APIResponseError } from '../client'
 import { webQueryKeys } from '../query_cache'
@@ -15,14 +15,17 @@ export function isLogSnapshotUnstable(error: unknown) {
 
 export function logQueryOptions(
   apiClient: APIClientInterface,
-  { level, query, limit = 500 }: { level: string; query: string; limit?: number },
+  { level, query, limit = 500, ...range }: { level: string; query: string; limit?: number } & LogRange,
 ) {
   return queryOptions({
-    queryKey: [...webQueryKeys.log.items(), level, query, limit],
-    queryFn: ({ signal }): Promise<{ items: LogEntry[] }> => {
-      return apiClient.get<{ items: LogEntry[] }>(
+    queryKey: [...webQueryKeys.log.items(), level, query, limit, range],
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
+    queryFn: ({ signal }): Promise<LogSnapshot> => {
+      return apiClient.get<LogSnapshot>(
         '/logs',
-        { level, q: query, limit },
+        { level, q: query, limit, ...range },
         { signal, suppressErrorToast: true },
       )
     },
