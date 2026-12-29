@@ -83,6 +83,7 @@ export function ECSSection({ config, onChange }: { config: DNSConfig; onChange: 
               <option value="strip">{t('dnsConfig.ecsStrip')}</option>
             </select>
           </label>
+          {ecs.client === 'strip' && <p className="text-sm text-muted-foreground">{t('dnsConfig.ecsStripHelp')}</p>}
           <Mode
             label={t('dnsConfig.ecsDefault')}
             value={ecs.default}

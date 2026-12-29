@@ -1037,6 +1037,7 @@
     "ecsClient": "Existing client ECS",
     "ecsKeep": "Keep · skip injection",
     "ecsStrip": "Strip · then apply upstream mode",
+    "ecsStripHelp": "A client’s /0 privacy request is preserved. Other client prefixes are removed. A replacement must use the same address family and cannot be more specific than the client requested.",
     "ecsDefault": "Default for upstreams",
     "ecsManualHelp": "Enter one public address per family, separated by a space. Host bits are masked. Defaults are /24 and /56.",
     "ecsAutoHelp": "TCP, DoT and DoH only. Trusted HTTPS services see the egress IP and must return it in plain text. Leave a path blank to skip probing it. Missing results add no ECS.",
