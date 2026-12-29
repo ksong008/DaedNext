@@ -18,6 +18,7 @@ export interface ResolverGroup {
 }
 
 export interface RoutingRule {
+  ecs?: ECSMode
   id: string
   matcher: string
   target: string

@@ -1,5 +1,6 @@
 import type { DNSConfig, Upstream } from './types'
 import { z } from 'zod'
+import { aliasNames } from './resolvers'
 
 const WHITESPACE = /\s+/
 const NUMBER = /^\d+$/
@@ -9,7 +10,7 @@ const HOST_LABEL = /^[\da-z](?:[\da-z-]{0,61}[\da-z])?$/i
 const TAG = /^[\w.-]+$/
 
 export interface ECSMode {
-  mode: 'inherit' | 'off' | 'auto' | 'manual'
+  mode: 'inherit' | 'off' | 'auto' | 'manual' | 'proxy_group' | 'node' | 'direct'
   prefixes: string
 }
 export interface ECSSettings {
@@ -38,7 +39,27 @@ export function defaultECS(): ECSSettings {
   }
 }
 
+const ROUTE = /^route\(\s*([\w.-]+)\s*,\s*ecs\s*:\s*(['"])([^'"]+)\2\s*\)$/
+const REFERENCE = /^(proxy_group|node):(.+)$/
+const BAD_NAME = /[@#'\\"(),/]/u
+
+export function parseRoute(target: string) {
+  if (!target.startsWith('route(')) return { target }
+  const match = ROUTE.exec(target)
+  if (!match) throw new Error('Unsupported DNS route')
+  return { target: match[1], ecs: parseMode(match[3]) }
+}
+export function requestTarget({ target, ecs }: { target: string; ecs?: ECSMode }) {
+  if (!ecs || ecs.mode === 'inherit') return target
+  return `route(${target}, ecs:'${modeText(ecs)}')`
+}
 function parseMode(raw: string): ECSMode {
+  if (raw === 'upstream_egress') return { mode: 'auto', prefixes: '' }
+  if (raw === 'inherit' || raw === 'direct') return { mode: raw, prefixes: '' }
+  const ref = REFERENCE.exec(raw)
+  if (ref) return { mode: ref[1] === 'node' ? 'node' : 'proxy_group', prefixes: ref[2] }
+  if (raw.startsWith('manual:')) return { mode: 'manual', prefixes: raw.slice(7).replaceAll(',', ' ').trim() }
+
   const [mode, ...rest] = raw.trim().split(WHITESPACE)
   if ((mode === 'auto' || mode === 'off') && !rest.length) return { mode, prefixes: '' }
   if (mode === 'manual') return { mode, prefixes: rest.join(' ') }
@@ -63,6 +84,7 @@ export function parseECS(entries: Map<string, string>, comments: string[], upstr
   return ecs
 }
 function modeText(m: ECSMode) {
+  if (m.mode === 'proxy_group' || m.mode === 'node') return `${m.mode}:${m.prefixes.trim()}`
   return m.mode === 'manual' ? `manual ${m.prefixes.trim()}` : m.mode
 }
 export function ecsBlock({ ecs, upstreams }: DNSConfig) {
@@ -143,9 +165,38 @@ function endpoint(raw: string) {
 export function ecsNeedsBootstrap(ecs?: ECSSettings) {
   return !!ecs && [ecs.direct_probe, ecs.proxy_probe].some((url) => url && endpoint(url) === 'name')
 }
-export function ecsIssue({ ecs, upstreams }: DNSConfig) {
-  if (!ecs) return
-  const modes = [ecs.default, ...upstreams.flatMap((u) => (u.ecs ? [u.ecs] : []))]
+export interface ECSReferences {
+  groups: ReadonlySet<string>
+  nodes: ReadonlySet<string>
+}
+export function ecsIssue(config: DNSConfig, references?: ECSReferences | null) {
+  const { ecs, upstreams, requestRules } = config
+  const overrides = requestRules.filter((r) => r.ecs && r.ecs.mode !== 'inherit')
+  const names = new Set([...upstreams, ...config.resolvers].map((u) => u.name).concat(aliasNames(config)))
+  if (
+    overrides.some((r) => !names.has(r.target) || !TAG.test(r.target) || r.target === 'asis' || r.target === 'reject')
+  )
+    return 'ecsInvalidTarget'
+  if (!ecs) return overrides.length ? 'ecsMissingBlock' : undefined
+  if (ecs.default.mode === 'inherit') return 'ecsInvalidTarget'
+  const modes = [ecs.default, ...[...upstreams, ...overrides].flatMap((u) => (u.ecs ? [u.ecs] : []))]
+  for (const m of modes) {
+    if (m.mode === 'proxy_group' || m.mode === 'node') {
+      const name = m.prefixes.trim()
+      if (
+        !name ||
+        new TextEncoder().encode(name).length > 255 ||
+        BAD_NAME.test(name) ||
+        Array.from(name).some((c) => c.charCodeAt(0) < 32)
+      )
+        return 'ecsInvalidTarget'
+      if (ecs.enabled && references === null) return 'ecsPendingTargets'
+      if (ecs.enabled && references && !(m.mode === 'proxy_group' ? references.groups : references.nodes).has(name))
+        return 'ecsMissingTarget'
+      if (ecs.enabled && !ecs.proxy_probe) return 'ecsNeedProxy'
+    }
+    if (ecs.enabled && m.mode === 'direct' && !ecs.direct_probe) return 'ecsNeedDirect'
+  }
   if (modes.some((m) => m.mode === 'manual' && !validPrefixes(m.prefixes))) return 'ecsInvalidPrefix'
   if (!inRange(ecs.ipv4, 1, 24) || !inRange(ecs.ipv6, 1, 56) || !inRange(ecs.refresh, 60, 3600))
     return 'ecsInvalidRange'

@@ -1,5 +1,5 @@
 import type { DNSConfig, DNSPreservedLines, ResolverGroup, RoutingRule, Upstream } from './types'
-import { ecsBlock, parseECS } from './ecs'
+import { ecsBlock, parseECS, parseRoute, requestTarget } from './ecs'
 import { parseResolverGroup, resolverExpression } from './resolvers'
 
 const NAMED_ENTRY_RE = /([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|([^\s'"]+))(?:\s+|$)/gy
@@ -364,6 +364,7 @@ export function parseDNSConfig(config: string): DNSConfig {
 
     if (requestBlock) {
       parseRoutingBlock(requestBlock.inner, requestRules, preserved.request)
+      for (const rule of requestRules) Object.assign(rule, parseRoute(rule.target))
       routingRemainder = routingRemainder.replace(requestBlock.full, '')
     }
     if (responseBlock) {
@@ -434,7 +435,8 @@ export function generateDNSConfig(config: DNSConfig): string {
     if (hasRequestBlock) {
       result += '  request {\n'
       result += appendPreservedLines(preserved.request, '    ')
-      for (const rule of config.requestRules) {
+      for (const item of config.requestRules) {
+        const rule = { ...item, target: requestTarget(item) }
         result +=
           rule.matcher === 'fallback' ? `    fallback: ${rule.target}\n` : `    ${rule.matcher} -> ${rule.target}\n`
       }

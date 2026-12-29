@@ -28,14 +28,27 @@ function Mode({
           aria-label={label}
           className={selectStyle}
           value={value.mode}
-          onChange={(e) => onChange({ ...value, mode: e.target.value as ECSMode['mode'] })}
+          onChange={(e) => onChange({ prefixes: '', mode: e.target.value as ECSMode['mode'] })}
         >
           {inherit && <option value="inherit">{t('dnsConfig.ecsInherit')}</option>}
           <option value="off">{t('dnsConfig.ecsOff')}</option>
           <option value="auto">{t('dnsConfig.ecsAuto')}</option>
+          <option value="direct">{t('dnsConfig.ecsLocal')}</option>
+          <option value="proxy_group">{t('dnsConfig.ecsGroup')}</option>
+          <option value="node">{t('dnsConfig.ecsNode')}</option>
           <option value="manual">{t('dnsConfig.ecsManual')}</option>
         </select>
       </label>
+      {(value.mode === 'node' || value.mode === 'proxy_group') && (
+        <Input
+          label={t(value.mode === 'node' ? 'dnsConfig.ecsNode' : 'dnsConfig.ecsGroup')}
+          value={value.prefixes}
+          autoComplete="off"
+          spellCheck={false}
+          list={value.mode === 'node' ? 'dns-ecs-nodes' : 'dns-ecs-groups'}
+          onChange={(e) => onChange({ ...value, prefixes: e.target.value })}
+        />
+      )}
       {value.mode === 'manual' && (
         <Input
           label={t('dnsConfig.ecsPrefixes')}
@@ -54,9 +67,12 @@ export function ECSSection({ config, onChange }: { config: DNSConfig; onChange: 
   const ecs = config.ecs ?? defaultECS()
   const update = (value: Partial<ECSSettings>) => onChange({ ...config, ecs: { ...ecs, ...value } })
   const issue = ecsIssue(config)
-  const modes = [ecs.default, ...config.upstreams.map((u) => u.ecs)]
+  const modes = [ecs.default, ...[...config.upstreams, ...config.requestRules].map((u) => u.ecs)]
   const automatic =
-    modes.some((m) => m?.mode === 'auto') || ecs.direct_probe || ecs.proxy_probe || issue === 'ecsInvalidRange'
+    modes.some((m) => m && ['auto', 'proxy_group', 'node', 'direct'].includes(m.mode)) ||
+    ecs.direct_probe ||
+    ecs.proxy_probe ||
+    issue === 'ecsInvalidRange'
   return (
     <section className="space-y-4 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-3">
@@ -99,6 +115,20 @@ export function ECSSection({ config, onChange }: { config: DNSConfig; onChange: 
                 onChange({
                   ...config,
                   upstreams: config.upstreams.map((other) => (other.id === u.id ? { ...other, ecs: value } : other)),
+                })
+              }
+            />
+          ))}
+          {config.requestRules.map((rule, index) => (
+            <Mode
+              key={rule.id}
+              inherit
+              label={`${t('dnsConfig.ecsRule')} ${index + 1} · ${rule.matcher} → ${rule.target}`}
+              value={rule.ecs ?? { mode: 'inherit', prefixes: '' }}
+              onChange={(value) =>
+                onChange({
+                  ...config,
+                  requestRules: config.requestRules.map((r) => (r.id === rule.id ? { ...r, ecs: value } : r)),
                 })
               }
             />

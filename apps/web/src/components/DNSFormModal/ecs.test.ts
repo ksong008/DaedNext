@@ -58,3 +58,46 @@ describe('eCS', () => {
     }
   })
 })
+
+describe('eCS action overrides', () => {
+  const rules =
+    "\nrouting {\n request {\n qname(full:media.example) -> route(main, ecs:'proxy_group:media')\n fallback: route(main, ecs:'off')\n }\n}\n"
+  const text = input("enabled: 'true'\nproxy_probe: 'https://8.8.8.8/ip'\nupstream.main: 'upstream_egress'") + rules
+  it('preserves explicit off and rule targets when renaming the resolver', () => {
+    const c = parseDNSConfig(text)
+    expect(c.requestRules.map((r) => r.ecs?.mode)).toEqual(['proxy_group', 'off'])
+    const renamed = changeDnsNames(c, { upstreams: [{ ...c.upstreams[0], name: 'shared' }] })
+    const serialized = generateDNSConfig(renamed)
+    expect(serialized).toContain("fallback: route(shared, ecs:'off')")
+    expect(serialized).toContain("route(shared, ecs:'proxy_group:media')")
+    expect(
+      validateDNSFormValues({ name: 'dns', text: serialized }, { groups: new Set(['media']), nodes: new Set() }),
+    ).toEqual({})
+    expect(validateDNSFormValues({ name: 'dns', text: serialized }, { groups: new Set(), nodes: new Set() }).text).toBe(
+      'ecsMissingTarget',
+    )
+    expect(
+      validateDNSFormValues({
+        name: 'dns',
+        text: serialized.replace('shared:', 'deleted:').replace('upstream.shared', 'upstream.deleted'),
+      }).text,
+    ).toBe('ecsInvalidTarget')
+  })
+  it('checks a stable node ID even when the resource list is unavailable', () => {
+    const values = { name: 'dns', text: text.replace('proxy_group:media', 'node:42') }
+    expect(validateDNSFormValues(values, null).text).toBe('ecsPendingTargets')
+    expect(validateDNSFormValues(values, { groups: new Set(), nodes: new Set(['42']) })).toEqual({})
+    expect(validateDNSFormValues(values, { groups: new Set(), nodes: new Set(['display name']) }).text).toBe(
+      'ecsMissingTarget',
+    )
+    expect(generateDNSConfig(parseDNSConfig(values.text))).toContain("route(main, ecs:'node:42')")
+  })
+  it('requires matching probe types and validates policy overrides', () => {
+    expect(check("enabled: 'true'\ndefault: 'direct'\nproxy_probe: 'https://8.8.8.8'")).toBe('ecsNeedDirect')
+    expect(check("enabled: 'true'\ndefault: 'node:sg01'\ndirect_probe: 'https://8.8.8.8'")).toBe('ecsNeedProxy')
+    expect(check("default: 'manual:8.8.8.2/24'")).toBeUndefined()
+    expect(
+      validateDNSFormValues({ name: 'dns', text: text.replace('proxy_group:media', 'manual:127.0.0.1') }).text,
+    ).toBe('ecsInvalidPrefix')
+  })
+})
