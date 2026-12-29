@@ -700,6 +700,33 @@ export interface LogEntry {
   fields?: Record<string, string>
 }
 
+export interface LogSnapshot {
+  items: LogEntry[]
+  generation?: string
+  visibleCount?: number
+  earliestId?: number
+  latestId?: number
+  droppedCount?: number
+  lastExitSummary?: {
+    ts: string
+    version: string
+    stage: string
+    errorCode: string
+    opId?: string
+    reason?: string
+  } | null
+  gap?: boolean
+  nextBeforeId?: number
+}
+export interface LogRange {
+  category?: string
+  from?: number
+  to?: number
+  before_id?: number
+  generation?: string
+  snapshot_id?: number
+  earliest_id?: number
+}
 export interface LogSettings {
   maxEntries: number
   maxBytes: number

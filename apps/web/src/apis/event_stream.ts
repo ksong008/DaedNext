@@ -13,6 +13,7 @@ export interface EventStreamMessage {
 export interface SubscribeEventStreamOptions {
   url: string | (() => string)
   beforeConnect?: (signal: AbortSignal) => Promise<boolean>
+  onOpen?: () => void
   completeFramesOnly?: boolean
   token: string
   onMessage: (message: EventStreamMessage) => void
@@ -95,6 +96,7 @@ async function readEventStream(options: SubscribeEventStreamOptions, signal: Abo
     throw new Error(`event stream failed: ${response.status} ${response.statusText}`)
   }
 
+  if (!signal.aborted) options.onOpen?.()
   const reader = response.body.getReader()
   let completed = false
   const cancelReader = () => {

@@ -172,3 +172,31 @@ describe('event stream lifecycle', () => {
     }
   })
 })
+
+it('resolves the log URL again after disconnect and ignores an unterminated cursor', async () => {
+  vi.stubGlobal('location', { protocol: 'http:', hostname: '127.0.0.1' })
+  const { subscribeEventStream } = await import('./event_stream')
+  let cursor = 0
+  const seen: string[] = []
+  let done!: () => void
+  const finished = new Promise<void>((resolve) => {
+    done = resolve
+  })
+  vi.stubGlobal('fetch', async (url: string) => {
+    seen.push(url)
+    if (seen.length === 2) done()
+    return new Response('event: log.cursor\ndata: {"afterId":8}\n\nevent: log.cursor\ndata: {"afterId":15}\n')
+  })
+  const stop = subscribeEventStream({
+    url: () => `/events/logs?after_id=${cursor}`,
+    token: 'fixture',
+    completeFramesOnly: true,
+    retryDelayMs: 1,
+    onMessage({ data }) {
+      cursor = JSON.parse(data).afterId
+    },
+  })
+  await finished
+  stop()
+  expect(seen).toEqual(['/events/logs?after_id=0', '/events/logs?after_id=8'])
+})

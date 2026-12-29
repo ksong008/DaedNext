@@ -272,7 +272,12 @@ export function useReloadRuntimeMutation(requestConfirmation: (message: string) 
       toast.error(error instanceof APIResponseError ? describeReloadError(error) : error.message)
     },
     onSuccess: () => {
-      void invalidateQueryKeys(queryClient, [webQueryKeys.general.state(), webQueryKeys.log.items()])
+      void invalidateQueryKeys(queryClient, [
+        webQueryKeys.general.state(),
+        webQueryKeys.log.items(),
+        webQueryKeys.log.settings(),
+        webQueryKeys.log.runtimeLevel(),
+      ])
     },
   })
 }
@@ -287,7 +292,12 @@ export function useStopRuntimeMutation() {
       return result.stopped
     },
     onSuccess: () => {
-      void invalidateQueryKeys(queryClient, [webQueryKeys.general.state(), webQueryKeys.log.items()])
+      void invalidateQueryKeys(queryClient, [
+        webQueryKeys.general.state(),
+        webQueryKeys.log.items(),
+        webQueryKeys.log.settings(),
+        webQueryKeys.log.runtimeLevel(),
+      ])
     },
   })
 }
