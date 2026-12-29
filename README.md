@@ -109,8 +109,9 @@ response rules, check that every resolver they can redirect to is trusted.
    service. Without a valid observation the query proceeds without a generated
    prefix.
 
-The client setting applies to Internet-class queries outside DNS views. Views
-have separate ECS settings. Pass-through (`asis`) queries skip this setting.
+Client privacy limits apply to DNS views, pass-through queries and other DNS
+classes. A view can supply its own fixed prefix within these limits. Response
+redirects use the destination's policy and drop the request rule override.
 **Keep** forwards an existing client ECS option even when injection is off.
 **Strip** applies your policy
 after removing the original subnet, while respecting the client's address family,
@@ -138,7 +139,9 @@ header to apply it.
   import and refresh. Matching ignores case. Group filters narrow the nodes
   available to that group without removing them from the subscription.
 - Review fixed group warnings after a refresh. If several nodes match the old
-  selection, select the intended node again before reloading.
+  selection, select the intended node again before reloading. After upgrading,
+  review legacy fixed groups that combined an explicit node with subscription
+  filters. A conflicting match requires a new selection.
 - Set the global expected HTTP status codes for your check URL. Override the
   HTTP method per group when needed. Run latency checks for a selection,
   follow progress or cancel the job.
