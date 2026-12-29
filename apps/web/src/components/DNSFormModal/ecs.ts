@@ -1,0 +1,156 @@
+import type { DNSConfig, Upstream } from './types'
+import { z } from 'zod'
+
+const WHITESPACE = /\s+/
+const NUMBER = /^\d+$/
+const UNSAFE_URL = /[@#?\\'"]/
+const IP_BRACKETS = /^\[|\]$/g
+const HOST_LABEL = /^[\da-z](?:[\da-z-]{0,61}[\da-z])?$/i
+const TAG = /^[\w.-]+$/
+
+export interface ECSMode {
+  mode: 'inherit' | 'off' | 'auto' | 'manual'
+  prefixes: string
+}
+export interface ECSSettings {
+  enabled: boolean
+  client: 'keep' | 'strip'
+  default: ECSMode
+  ipv4: string
+  ipv6: string
+  refresh: string
+  direct_probe: string
+  proxy_probe: string
+  comments: string[]
+}
+
+export function defaultECS(): ECSSettings {
+  return {
+    enabled: false,
+    client: 'keep',
+    default: { mode: 'off', prefixes: '' },
+    ipv4: '24',
+    ipv6: '56',
+    refresh: '600',
+    direct_probe: '',
+    proxy_probe: '',
+    comments: [],
+  }
+}
+
+function parseMode(raw: string): ECSMode {
+  const [mode, ...rest] = raw.trim().split(WHITESPACE)
+  if ((mode === 'auto' || mode === 'off') && !rest.length) return { mode, prefixes: '' }
+  if (mode === 'manual') return { mode, prefixes: rest.join(' ') }
+  throw new Error('Invalid ECS mode')
+}
+export function parseECS(entries: Map<string, string>, comments: string[], upstreams: Upstream[]): ECSSettings {
+  if (comments.some((line) => !line.startsWith('#'))) throw new Error('Unsupported ECS syntax')
+  const ecs = defaultECS()
+  ecs.comments = comments
+  entries.forEach((value, key) => {
+    if (key === 'enabled' && (value === 'true' || value === 'false')) ecs.enabled = value === 'true'
+    else if (key === 'client' && (value === 'keep' || value === 'strip')) ecs.client = value
+    else if (key === 'default') ecs.default = parseMode(value)
+    else if (key === 'direct_probe' || key === 'proxy_probe' || key === 'ipv4' || key === 'ipv6' || key === 'refresh')
+      ecs[key] = value
+    else {
+      const matches = upstreams.filter((u) => key === `upstream.${u.name}`)
+      if (matches.length !== 1) throw new Error('Invalid ECS setting or unknown upstream')
+      matches[0].ecs = parseMode(value)
+    }
+  })
+  return ecs
+}
+function modeText(m: ECSMode) {
+  return m.mode === 'manual' ? `manual ${m.prefixes.trim()}` : m.mode
+}
+export function ecsBlock({ ecs, upstreams }: DNSConfig) {
+  if (!ecs) return ''
+  const lines = [...ecs.comments]
+  const add = (key: string, value: string) => lines.push(`${key}: '${value}'`)
+  add('enabled', String(ecs.enabled))
+  add('client', ecs.client)
+  add('default', modeText(ecs.default))
+  for (const key of ['ipv4', 'ipv6', 'refresh', 'direct_probe', 'proxy_probe'] as const)
+    if (ecs[key]) add(key, ecs[key])
+  for (const u of upstreams) if (u.ecs && u.ecs.mode !== 'inherit') add(`upstream.${u.name}`, modeText(u.ecs))
+  return `ecs {\n  ${lines.join('\n  ')}\n}\n\n`
+}
+
+const v4 = z.ipv4()
+const v6 = z.ipv6()
+function inRange(raw: string, min: number, max: number) {
+  return NUMBER.test(raw) && Number(raw) >= min && Number(raw) <= max
+}
+function publicIP(ip: string) {
+  if (v4.safeParse(ip).success) {
+    const [a, b, c] = ip.split('.').map(Number)
+    return (
+      a > 0 &&
+      a < 224 &&
+      a !== 10 &&
+      a !== 127 &&
+      !(a === 100 && b >= 64 && b < 128) &&
+      !(a === 169 && b === 254) &&
+      !(a === 172 && b >= 16 && b <= 31) &&
+      !(a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) &&
+      !(a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) &&
+      !(a === 203 && b === 0 && c === 113)
+    )
+  }
+  if (!v6.safeParse(ip).success || ip.includes('%')) return false
+  const [a, b] = ip.split(':').map((part) => Number.parseInt(part || '0', 16))
+  return (
+    a >= 0x2000 &&
+    a <= 0x3FFF &&
+    a !== 0x2002 &&
+    !(a === 0x2001 && (b <= 0x1FF || b === 0xDB8)) &&
+    !(a === 0x3FFF && b <= 0xFFF)
+  )
+}
+function validPrefixes(value: string) {
+  const families = new Set<boolean>()
+  return value
+    .trim()
+    .split(WHITESPACE)
+    .every((raw) => {
+      const [ip, bits, ...extra] = raw.split('/')
+      const ipv6 = ip.includes(':')
+      if (extra.length || !publicIP(ip) || families.has(ipv6)) return false
+      families.add(ipv6)
+      return bits === undefined || inRange(bits, 1, ipv6 ? 56 : 24)
+    })
+}
+function endpoint(raw: string) {
+  if (
+    !raw.startsWith('https://') ||
+    raw.length > 1032 ||
+    Array.from(raw).some((c) => c.charCodeAt(0) < 33 || c.charCodeAt(0) > 126) ||
+    UNSAFE_URL.test(raw)
+  )
+    return
+  try {
+    const url = new URL(raw)
+    if (url.port === '0' || raw[8] === '/' || raw.split('/')[2].endsWith(':') || raw.split('/')[2].includes('%')) return
+    const host = url.hostname.replace(IP_BRACKETS, '')
+    if (v4.safeParse(host).success || v6.safeParse(host).success) return publicIP(host) ? 'literal' : undefined
+    if (host.length <= 253 && host.split('.').every((label) => HOST_LABEL.test(label))) return 'name'
+  } catch {
+    return undefined
+  }
+}
+export function ecsNeedsBootstrap(ecs?: ECSSettings) {
+  return !!ecs && [ecs.direct_probe, ecs.proxy_probe].some((url) => url && endpoint(url) === 'name')
+}
+export function ecsIssue({ ecs, upstreams }: DNSConfig) {
+  if (!ecs) return
+  const modes = [ecs.default, ...upstreams.flatMap((u) => (u.ecs ? [u.ecs] : []))]
+  if (modes.some((m) => m.mode === 'manual' && !validPrefixes(m.prefixes))) return 'ecsInvalidPrefix'
+  if (!inRange(ecs.ipv4, 1, 24) || !inRange(ecs.ipv6, 1, 56) || !inRange(ecs.refresh, 60, 3600))
+    return 'ecsInvalidRange'
+  if ([ecs.direct_probe, ecs.proxy_probe].some((url) => url && !endpoint(url))) return 'ecsInvalidSource'
+  if (ecs.enabled && modes.some((m) => m.mode === 'auto') && !ecs.direct_probe && !ecs.proxy_probe)
+    return 'ecsMissingSource'
+  if (upstreams.some((u) => u.ecs && u.ecs.mode !== 'inherit' && !TAG.test(u.name))) return 'ecsInvalidTag'
+}

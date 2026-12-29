@@ -2,6 +2,7 @@ import type { DNSConfig } from './types'
 import { z } from 'zod'
 
 import { isDnsAddress as isBootstrapAddress } from '~/utils/dnsAddress'
+import { ecsIssue, ecsNeedsBootstrap } from './ecs'
 import { InvalidBootstrapDirective, parseDNSConfig } from './parser'
 import { resolverIssue } from './resolvers'
 
@@ -13,13 +14,16 @@ const PORT = /:\d+$/
 const UPSTREAM_AUTHORITY = /^[\w+]+:\/\/([^/]+)/
 
 export function bootstrapRequired(config: DNSConfig): boolean {
-  return config.upstreams.some(({ link }) => {
-    const authority = UPSTREAM_AUTHORITY.exec(link.trim())?.[1]
-    if (!authority || ipv6.safeParse(authority).success) return false
-    const host = authority.replace(PORT, '')
-    if (host.startsWith('[') && host.endsWith(']')) return !ipv6.safeParse(host.slice(1, -1)).success
-    return !ipv4.safeParse(host).success
-  })
+  return (
+    ecsNeedsBootstrap(config.ecs) ||
+    config.upstreams.some(({ link }) => {
+      const authority = UPSTREAM_AUTHORITY.exec(link.trim())?.[1]
+      if (!authority || ipv6.safeParse(authority).success) return false
+      const host = authority.replace(PORT, '')
+      if (host.startsWith('[') && host.endsWith(']')) return !ipv6.safeParse(host.slice(1, -1)).success
+      return !ipv4.safeParse(host).success
+    })
+  )
 }
 
 export interface DNSFormValues {
@@ -35,6 +39,7 @@ export interface DNSFormValidationErrors {
     | 'bootstrapInvalid'
     | 'bootstrapQuoteIPv6'
     | 'invalidConfig'
+    | ReturnType<typeof ecsIssue>
     | ReturnType<typeof resolverIssue>
 }
 
@@ -53,6 +58,8 @@ export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationE
       errors.text = 'bootstrapInvalid'
     } else if (!config.bootstrap && bootstrapRequired(config)) {
       errors.text = 'bootstrapRequired'
+    } else if (ecsIssue(config)) {
+      errors.text = ecsIssue(config)
     } else {
       for (const group of config.resolvers) {
         const issue = resolverIssue(config, group)

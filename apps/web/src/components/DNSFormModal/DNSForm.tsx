@@ -19,6 +19,8 @@ import {
   updateDNSFormDocumentFromCode,
   updateDNSFormDocumentFromSimple,
 } from './document'
+import { ecsIssue } from './ecs'
+import { ECSSection } from './ECSSection'
 import { parseCacheDurationInput } from './parser'
 import { ResolverList } from './ResolverList'
 import { aliasNames, changeDnsNames, resolverIssue } from './resolvers'
@@ -62,7 +64,7 @@ export function DNSForm({
   const invalidCacheDuration =
     invalidCacheInput.cacheTtl !== undefined || invalidCacheInput.staleRetention !== undefined
 
-  const invalidSimpleInput = invalidCacheDuration || invalidBootstrap
+  const invalidSimpleInput = invalidCacheDuration || invalidBootstrap || !!ecsIssue(parsedConfig)
   const invalidResolver = parsedConfig.resolvers.some((group) => resolverIssue(parsedConfig, group))
   const resolverNames = [...parsedConfig.resolvers.map((group) => group.name), ...aliasNames(parsedConfig)].filter(
     Boolean,
@@ -178,6 +180,7 @@ export function DNSForm({
             onChange={(upstreams) => setParsedConfig(changeDnsNames(parsedConfig, { upstreams }))}
           />
 
+          <ECSSection config={parsedConfig} onChange={setParsedConfig} />
           <ResolverList
             config={parsedConfig}
             onChange={(resolvers) => setParsedConfig(changeDnsNames(parsedConfig, { resolvers }))}

@@ -1,4 +1,5 @@
 import type { DNSConfig, DNSPreservedLines, ResolverGroup, RoutingRule, Upstream } from './types'
+import { ecsBlock, parseECS } from './ecs'
 import { parseResolverGroup, resolverExpression } from './resolvers'
 
 const NAMED_ENTRY_RE = /([\w.-]+):\s*(?:'([^']*)'|"([^"]*)"|([^\s'"]+))(?:\s+|$)/gy
@@ -330,6 +331,21 @@ export function parseDNSConfig(config: string): DNSConfig {
     others = others.replace(upstreamBlock.full, '')
   }
 
+  const ecs = extractBlock(others, 'ecs')
+  let settings: DNSConfig['ecs']
+  if (ecs) {
+    const start = findBlockStart(others, 'ecs')!.blockStart
+    others = others.slice(0, start) + others.slice(start + ecs.full.length)
+    if (extractBlock(others, 'ecs')) throw new Error('Duplicate ECS block')
+    const entries = new Map<string, string>()
+    const comments: string[] = []
+    parseNamedBlock(ecs.inner, comments, (key, value) => {
+      if (entries.has(key)) throw new Error('Duplicate ECS field')
+      entries.set(key, value)
+    })
+    settings = parseECS(entries, comments, upstreams)
+  }
+
   const resolverBlock = extractBlock(content, 'resolver')
   if (resolverBlock) {
     parseNamedBlock(resolverBlock.inner, preserved.resolver, (name, value, raw) => {
@@ -365,6 +381,7 @@ export function parseDNSConfig(config: string): DNSConfig {
     requestRules,
     responseRules,
     ...parseDNSRemainder(others),
+    ...(settings ? { ecs: settings } : {}),
     wrappedInDNSBlock,
     preserved,
   }
@@ -398,6 +415,7 @@ export function generateDNSConfig(config: DNSConfig): string {
     result += '}\n\n'
   }
 
+  result += ecsBlock(config)
   if (config.resolvers.length || preserved.resolver.length) {
     result += 'resolver {\n'
     result += appendPreservedLines(preserved.resolver, '  ')
