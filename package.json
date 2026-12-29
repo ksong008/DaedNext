@@ -19,6 +19,7 @@
     "build:mock": "turbo run build --env-mode=loose -- --mode mock",
     "dev": "turbo run dev",
     "dev:mock": "turbo run dev --env-mode=loose -- --mode mock",
+    "test:e2e": "pnpm --filter daed^... run build && playwright test",
     "test:integration": "node scripts/live_audit.mjs",
     "live-audit": "pnpm test:integration",
     "lint": "eslint --fix .",
