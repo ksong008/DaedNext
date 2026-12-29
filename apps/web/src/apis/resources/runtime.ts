@@ -4,7 +4,8 @@ import type { RuntimeOverviewAPI } from '../runtime_overview'
 import type { TrafficOverviewQueryData } from '../types'
 import { useStore } from '@nanostores/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { atom } from 'nanostores'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { useAPIClient } from '~/contexts'
 import { usePageVisible } from '~/hooks/usePageVisible'
@@ -55,11 +56,8 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
   const queryClient = useQueryClient()
   const endpointURL = useStore(endpointURLAtom)
   const token = useStore(tokenAtom)
-  const [isStreamLive, setIsStreamLive] = useState(false)
-  const [needsRest, setNeedsRest] = useState(false)
   const subscriptionRef = useRef<EventStreamSubscription | null>(null)
   const streamEnabled = pageVisible && !isMockMode() && !!token && typeof fetch !== 'undefined'
-  const queryEnabled = pageVisible && (isMockMode() || !!token) && (!streamEnabled || needsRest)
   const cacheScope = useMemo(() => trafficCacheScope(endpointURL, token), [endpointURL, token])
   const queryKey = useMemo(
     () => trafficOverviewQueryKey(cacheScope, windowSec, maxPoints),
@@ -76,10 +74,19 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
     }),
     [queryKey],
   )
-  const streamURL = useMemo(
-    () => (streamEnabled ? buildRuntimeEventsURL(endpointURL, windowSec, maxPoints) : null),
-    [endpointURL, maxPoints, streamEnabled, windowSec],
+  // Each subscription starts in connecting mode, independently of
+  // the previous endpoint's stream or REST fallback.
+  const stream = useMemo(
+    () => ({
+      url: streamEnabled ? buildRuntimeEventsURL(endpointURL, windowSec, maxPoints) : null,
+      mode: atom<'connecting' | 'live' | 'rest'>('connecting'),
+      token,
+    }),
+    [endpointURL, maxPoints, streamEnabled, token, windowSec],
   )
+  const mode = useStore(stream.mode)
+  const isStreamLive = mode === 'live'
+  const queryEnabled = pageVisible && (isMockMode() || !!token) && (!streamEnabled || mode === 'rest')
 
   const markFresh = useCallback(
     (payload: RuntimeOverviewAPI, promoteStream: boolean, source: 'snapshot' | 'delta' | 'rest') => {
@@ -88,25 +95,21 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         cursor.lastFreshEventAt.current = Date.now()
         cursor.freshEventStreak.current = Math.min(cursor.freshEventStreak.current + 1, 3)
         if (cursor.freshEventStreak.current >= 2) {
-          setIsStreamLive(true)
-          setNeedsRest(false)
+          stream.mode.set('live')
         }
         cursor.reconnectAttemptedAt.current = null
       }
       return true
     },
-    [cursor],
+    [cursor, stream],
   )
 
   useEffect(() => {
-    if (!streamURL) {
-      setIsStreamLive(false)
+    if (!stream.url) {
       cursor.reconnectAttemptedAt.current = null
       return
     }
 
-    setIsStreamLive(false)
-    setNeedsRest(false)
     cursor.lastFreshEventAt.current = Date.now()
     cursor.freshEventStreak.current = 0
     cursor.groupSelectionGeneration.current = null
@@ -117,8 +120,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         if (!markFresh(payload, true, 'snapshot')) return
         queryClient.setQueryData(queryKey, adaptRuntimeOverview(payload))
       } catch {
-        setNeedsRest(true)
-        setIsStreamLive(false)
+        stream.mode.set('rest')
       }
     }
     const handleOverviewDelta = (data: string) => {
@@ -126,8 +128,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         const payload = JSON.parse(data) as RuntimeOverviewAPI
         const previous = queryClient.getQueryData<TrafficOverviewQueryData>(queryKey)
         if (!runtimeOverviewHasDeltaBaseline(previous, payload)) {
-          setNeedsRest(true)
-          setIsStreamLive(false)
+          stream.mode.set('rest')
           return
         }
         if (!markFresh(payload, true, 'delta')) return
@@ -135,20 +136,18 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
           mergeRuntimeOverviewDelta(previousData, payload, windowSec, maxPoints),
         )
       } catch {
-        setNeedsRest(true)
-        setIsStreamLive(false)
+        stream.mode.set('rest')
       }
     }
     const handleStreamError = () => {
       cursor.overview.needsStreamSnapshot = true
-      setNeedsRest(true)
-      setIsStreamLive(false)
+      stream.mode.set('rest')
       cursor.freshEventStreak.current = 0
     }
 
     const unsubscribe = subscribeEventStream({
-      url: streamURL,
-      token,
+      url: stream.url,
+      token: stream.token,
       onMessage(message) {
         if (message.event === 'runtime.overview') {
           handleOverview(message.data)
@@ -172,7 +171,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
       if (subscriptionRef.current === unsubscribe) subscriptionRef.current = null
       unsubscribe()
     }
-  }, [markFresh, maxPoints, queryClient, queryKey, cursor, streamURL, token, windowSec])
+  }, [markFresh, maxPoints, queryClient, queryKey, cursor, stream, windowSec])
 
   useEffect(() => {
     if (!streamEnabled) return
@@ -182,8 +181,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
         cursor.lastFreshEventAt.current > 0 ? Date.now() - cursor.lastFreshEventAt.current : Number.POSITIVE_INFINITY
       if (age > 3_000) {
         cursor.freshEventStreak.current = 0
-        setNeedsRest(true)
-        setIsStreamLive(false)
+        stream.mode.set('rest')
       }
       if (age > 10_000 && cursor.reconnectAttemptedAt.current === null) {
         cursor.reconnectAttemptedAt.current = Date.now()
@@ -207,7 +205,7 @@ export function useTrafficOverviewQuery(windowSec: number, maxPoints: number) {
       document.removeEventListener('visibilitychange', refreshOnVisible)
       window.removeEventListener('pageshow', refreshOnVisible)
     }
-  }, [isStreamLive, queryClient, queryKey, streamEnabled, cursor])
+  }, [isStreamLive, queryClient, queryKey, streamEnabled, cursor, stream])
 
   useEffect(
     () => () => {

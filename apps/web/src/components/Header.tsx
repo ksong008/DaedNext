@@ -615,7 +615,7 @@ export function HeaderWithActions() {
   )
 
   return (
-    <header className="console-header sticky top-0 z-40 border-b border-border bg-background">
+    <header className="console-header @container/header sticky top-0 z-40 border-b border-border bg-background">
       <div
         className={cn(
           'mx-auto w-full max-w-[1600px]',
@@ -680,10 +680,12 @@ export function HeaderWithActions() {
               )}
               disabled={runtimeMutationPending || !needsReload}
               loading={reloadRuntimeMutation.isPending}
+              aria-label={t('actions.reload')}
+              title={t('actions.reload')}
               onClick={reloadConfig}
             >
               <RefreshCw className="h-4 w-4" />
-              {!matchSmallScreen && <span>{t('actions.reload')}</span>}
+              {!matchSmallScreen && <span className="hidden @min-[38rem]/header:inline">{t('actions.reload')}</span>}
             </Button>
           )}
 
@@ -698,9 +700,10 @@ export function HeaderWithActions() {
                     : 'rounded-xl border-border/75 bg-background/72 shadow-[0_4px_10px_color-mix(in_oklab,var(--foreground)_5%,transparent)]',
                 )}
                 aria-label={t('shell.transfer')}
+                title={t('shell.transfer')}
               >
                 <ArrowLeftRight className="h-4 w-4" />
-                {!matchSmallScreen && <span>{t('shell.transfer')}</span>}
+                {!matchSmallScreen && <span className="hidden @min-[38rem]/header:inline">{t('shell.transfer')}</span>}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-[220px]">

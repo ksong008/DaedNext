@@ -48,9 +48,10 @@ export function SetupPage() {
 
   const defaultEndpointURL = useStore(endpointURLAtom)
   const token = useStore(tokenAtom)
-  const normalizedDefaultEndpointURL = normalizeEndpointURL(defaultEndpointURL)
 
-  const [endpointFormData, setEndpointFormData] = useState({ endpointURL: normalizedDefaultEndpointURL })
+  const [endpointFormData, setEndpointFormData] = useState(() => ({
+    endpointURL: normalizeEndpointURL(defaultEndpointURL),
+  }))
   const [endpointFormErrors, setEndpointFormErrors] = useState<{ endpointURL?: string }>({})
 
   const [signupFormData, setSignupFormData] = useState({ username: '', password: '' })
@@ -58,18 +59,6 @@ export function SetupPage() {
 
   const [loginFormData, setLoginFormData] = useState({ username: '', password: '' })
   const [loginFormErrors, setLoginFormErrors] = useState<{ username?: string; password?: string }>({})
-
-  useEffect(() => {
-    setEndpointFormData((current) => {
-      if (current.endpointURL === normalizedDefaultEndpointURL) {
-        return current
-      }
-      if (current.endpointURL === defaultEndpointURL) {
-        return { endpointURL: normalizedDefaultEndpointURL }
-      }
-      return current
-    })
-  }, [defaultEndpointURL, normalizedDefaultEndpointURL])
 
   useEffect(() => {
     if (token) {

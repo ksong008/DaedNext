@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import type { LogEntry } from '~/apis'
 import { useStore } from '@nanostores/react'
 import { FileText, RefreshCw, Search, Settings2, Trash2 } from 'lucide-react'
+import { atom } from 'nanostores'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -151,12 +152,9 @@ export function LogResource() {
   const [appliedSearch, setAppliedSearch] = useState('')
   const [autoScroll, setAutoScroll] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsEntries, setSettingsEntries] = useState('')
-  const [settingsMaxMb, setSettingsMaxMb] = useState('')
+  const [entriesDraft, setEntriesDraft] = useState<string>()
+  const [sizeDraft, setSizeDraft] = useState<string>()
   const logViewportRef = useRef<HTMLDivElement>(null)
-  const pendingEntriesRef = useRef<LogEntry[]>([])
-  const flushTimerRef = useRef<number | null>(null)
-  const knownEntryIdsRef = useRef<Set<number>>(new Set())
   const followLogTailRef = useRef(true)
 
   const logsQuery = useLogsQuery({ level: levelFilter, query: appliedSearch })
@@ -165,33 +163,20 @@ export function LogResource() {
   const setRuntimeLogLevelMutation = useSetRuntimeLogLevelMutation()
   const clearLogsMutation = useClearLogsMutation()
   const updateLogSettingsMutation = useUpdateLogSettingsMutation()
-  const [entries, setEntries] = useState<LogEntry[]>([])
-  const [streamAfterId, setStreamAfterId] = useState<number | null>(null)
   const runtimeLevel = runtimeLevelQuery.data?.level || 'error'
+  const snapshot = logsQuery.data?.items
+  const feed = useMemo(() => atom<LogEntry[]>(snapshot ?? []), [snapshot])
+  const entries = useStore(feed)
 
-  useEffect(() => {
-    const queriedEntries = logsQuery.data?.items
-    pendingEntriesRef.current = []
-    if (flushTimerRef.current !== null) {
-      window.clearTimeout(flushTimerRef.current)
-      flushTimerRef.current = null
-    }
-    if (!queriedEntries) {
-      knownEntryIdsRef.current.clear()
-      setEntries([])
-      setStreamAfterId(null)
-      return
-    }
-    knownEntryIdsRef.current = new Set(queriedEntries.map((entry) => entry.id))
-    setEntries(queriedEntries)
-    setStreamAfterId(queriedEntries.reduce((maxId, entry) => Math.max(maxId, entry.id), 0))
-  }, [logsQuery.data?.items])
+  const settingsEntries = entriesDraft ?? String(settingsQuery.data?.maxEntries ?? '')
+  const settingsMaxMb =
+    sizeDraft ?? (settingsQuery.data ? String(Math.round(settingsQuery.data.maxBytes / 1024 / 1024)) : '')
 
-  useEffect(() => {
-    if (!settingsQuery.data) return
-    setSettingsEntries(String(settingsQuery.data.maxEntries))
-    setSettingsMaxMb(String(Math.round(settingsQuery.data.maxBytes / 1024 / 1024)))
-  }, [settingsQuery.data])
+  function openSettings() {
+    setEntriesDraft(undefined)
+    setSizeDraft(undefined)
+    setSettingsOpen(true)
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -200,66 +185,50 @@ export function LogResource() {
     return () => window.clearTimeout(timer)
   }, [searchDraft])
 
-  const streamURL = useMemo(() => {
-    if (isMockMode() || !token || typeof fetch === 'undefined' || streamAfterId === null || !logsQuery.data) return null
-    return buildLogEventsURL(endpointURL, levelFilter, appliedSearch, streamAfterId)
-  }, [appliedSearch, endpointURL, levelFilter, logsQuery.data, streamAfterId, token])
-
   useEffect(() => {
-    if (!streamURL) return
+    if (isMockMode() || !token || typeof fetch === 'undefined' || !snapshot) return
 
-    const flushPendingEntries = () => {
-      flushTimerRef.current = null
-      const pendingEntries = pendingEntriesRef.current
-      if (pendingEntries.length === 0) return
-      pendingEntriesRef.current = []
+    const afterId = snapshot.reduce((max, entry) => Math.max(max, entry.id), 0)
+    const known = new Set(feed.get().map((entry) => entry.id))
+    const pending: LogEntry[] = []
+    let timer: number | undefined
+    let active = true
 
-      setEntries((current) => {
-        const next = [...current, ...pendingEntries]
-        const trimmed = next.length > maxRenderedEntries ? next.slice(next.length - maxRenderedEntries) : next
-        knownEntryIdsRef.current = new Set(trimmed.map((entry) => entry.id))
-        return trimmed
-      })
-    }
-
-    const scheduleFlush = () => {
-      if (flushTimerRef.current !== null) return
-      flushTimerRef.current = window.setTimeout(flushPendingEntries, logFlushDelayMs)
-    }
-
-    const handleEntry = (data: string) => {
-      try {
-        const entry = JSON.parse(data) as LogEntry
-        if (!logEntryMatchesFilter(entry, levelFilter, appliedSearch)) return
-        if (knownEntryIdsRef.current.has(entry.id)) return
-        knownEntryIdsRef.current.add(entry.id)
-        pendingEntriesRef.current.push(entry)
-        scheduleFlush()
-      } catch {
-        // Ignore malformed stream messages.
-      }
+    const flush = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+      if (!active || !pending.length) return
+      const next = [...feed.get(), ...pending].slice(-maxRenderedEntries)
+      pending.length = 0
+      known.clear()
+      for (const entry of next) known.add(entry.id)
+      feed.set(next)
     }
 
     const unsubscribe = subscribeEventStream({
-      url: streamURL,
+      url: buildLogEventsURL(endpointURL, levelFilter, appliedSearch, afterId),
       token,
       onMessage(message) {
-        if (message.event === 'log.entry') {
-          handleEntry(message.data)
+        if (!active || message.event !== 'log.entry') return
+        try {
+          const entry = JSON.parse(message.data) as LogEntry
+          if (known.has(entry.id) || !logEntryMatchesFilter(entry, levelFilter, appliedSearch)) return
+          known.add(entry.id)
+          pending.push(entry)
+          if (pending.length >= maxRenderedEntries) flush()
+          else timer ??= window.setTimeout(flush, logFlushDelayMs)
+        } catch {
+          // Ignore malformed stream messages.
         }
       },
     })
 
     return () => {
+      active = false
       unsubscribe()
-      pendingEntriesRef.current = []
-      knownEntryIdsRef.current.clear()
-      if (flushTimerRef.current !== null) {
-        window.clearTimeout(flushTimerRef.current)
-        flushTimerRef.current = null
-      }
+      window.clearTimeout(timer)
     }
-  }, [appliedSearch, levelFilter, streamURL, token])
+  }, [appliedSearch, endpointURL, feed, levelFilter, snapshot, token])
 
   const scrollLogViewportToBottom = useCallback(() => {
     const viewport = logViewportRef.current
@@ -403,7 +372,8 @@ export function LogResource() {
                   variant="outline"
                   size="icon"
                   className="size-9 sm:size-8"
-                  onClick={() => setSettingsOpen(true)}
+                  aria-label={t('logs.settings')}
+                  onClick={openSettings}
                 >
                   <Settings2 className="h-4 w-4" />
                 </Button>
@@ -416,15 +386,7 @@ export function LogResource() {
                   loading={clearLogsMutation.isPending}
                   onClick={async () => {
                     await clearLogsMutation.mutateAsync()
-                    pendingEntriesRef.current = []
-                    knownEntryIdsRef.current.clear()
-                    setStreamAfterId(null)
                     followLogTailRef.current = true
-                    if (flushTimerRef.current !== null) {
-                      window.clearTimeout(flushTimerRef.current)
-                      flushTimerRef.current = null
-                    }
-                    setEntries([])
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -481,7 +443,7 @@ export function LogResource() {
               value={settingsEntries}
               min={settingsQuery.data?.minMaxEntries}
               max={settingsQuery.data?.maxMaxEntries}
-              onChange={(event) => setSettingsEntries(event.target.value)}
+              onChange={(event) => setEntriesDraft(event.target.value)}
               description={
                 settingsQuery.data
                   ? t('logs.maxEntriesRange', {
@@ -497,7 +459,7 @@ export function LogResource() {
               value={settingsMaxMb}
               min={settingsQuery.data ? Math.round(settingsQuery.data.minMaxBytes / 1024 / 1024) : undefined}
               max={settingsQuery.data ? Math.round(settingsQuery.data.maxMaxBytes / 1024 / 1024) : undefined}
-              onChange={(event) => setSettingsMaxMb(event.target.value)}
+              onChange={(event) => setSizeDraft(event.target.value)}
               description={
                 settingsQuery.data
                   ? t('logs.maxBytesRange', {

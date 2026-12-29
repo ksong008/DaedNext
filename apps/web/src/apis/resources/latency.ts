@@ -6,18 +6,22 @@ import { toNumericID } from '../client'
 import { setCachedNodeLatencyJob } from '../node_latency_job'
 import { adaptNodeLatencyJob, nodeLatencyJobQueryOptions } from '../node_latency_job_query'
 import { webQueryKeys } from '../query_cache'
-import { adaptNodeLatencyProbeResults } from './latency_result'
+import { adaptNodeLatencyProbeResults, mergeLatencySnapshot } from './latency_result'
 import { useAuthenticatedQueryEnabled } from './shared'
 
 export function useNodeLatenciesQuery(refetchIntervalMs: number, enabled = true) {
   const apiClient = useAPIClient()
   const queryEnabled = useAuthenticatedQueryEnabled(enabled)
+  const queryClient = useQueryClient()
 
   return useQuery({
     queryKey: webQueryKeys.node.latency(),
     queryFn: async ({ signal }): Promise<NodeLatencyProbeResult[]> => {
       const data = await apiClient.get<{ items: NodeLatencyAPI[] }>('/nodes/latencies', undefined, { signal })
-      return adaptNodeLatencyProbeResults(data.items)
+      return mergeLatencySnapshot(
+        queryClient.getQueryData<NodeLatencyProbeResult[]>(webQueryKeys.node.latency()),
+        adaptNodeLatencyProbeResults(data.items),
+      )
     },
     enabled: queryEnabled,
     placeholderData: (previousData) => previousData,
