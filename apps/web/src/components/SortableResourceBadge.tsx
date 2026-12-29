@@ -2,6 +2,7 @@ import type { DraggableProvided, DraggableStateSnapshot } from '@hello-pangea/dn
 import { Draggable } from '@hello-pangea/dnd'
 import { GripVertical, X } from 'lucide-react'
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
+import { LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { SimpleTooltip } from '~/components/ui/tooltip'
 import { cn } from '~/lib/utils'
@@ -16,7 +17,7 @@ export function SortableResourceBadge({
   subtitle,
   address,
   meta,
-  metaTone = 'success',
+  metaTone,
   onRemove,
   children,
 }: {
@@ -67,18 +68,15 @@ export function SortableResourceBadge({
       </div>
 
       {meta && (
-        <span
-          className={cn(
-            'col-start-2 col-end-4 row-start-2 w-fit max-w-full truncate rounded-full px-2.5 py-1 text-[10px] font-semibold sm:col-auto sm:row-auto sm:ml-auto sm:shrink-0',
-            metaTone === 'failure'
-              ? 'bg-destructive/10 text-destructive'
-              : metaTone === 'success'
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'bg-muted text-muted-foreground',
+        <div className="col-start-2 col-end-4 row-start-2 min-w-0 sm:col-auto sm:row-auto sm:ml-auto sm:shrink-0 sm:max-w-[52%]">
+          {metaTone ? (
+            <LatencyBadge tone={metaTone}>{meta}</LatencyBadge>
+          ) : (
+            <span className="block w-fit max-w-full truncate rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+              {meta}
+            </span>
           )}
-        >
-          {meta}
-        </span>
+        </div>
       )}
 
       {onRemove && (

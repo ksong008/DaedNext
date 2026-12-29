@@ -39,7 +39,7 @@ export function manualLatencyProgressFromJob(
 ): ManualLatencyProbeProgress | null {
   if (!job) return null
   const total = job.total > 0 ? job.total : fallbackTotal
-  const completed = isNodeLatencyJobActive(job) ? job.completed : Math.max(job.completed, total)
+  const completed = job.completed
   return {
     state: job.status === 'cancelling' ? 'cancelling' : 'running',
     completed: Math.min(completed, total),

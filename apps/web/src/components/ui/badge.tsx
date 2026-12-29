@@ -1,4 +1,5 @@
 import type { VariantProps } from 'class-variance-authority'
+import type { NodeLatencyCardTone } from '~/utils/node_display'
 import { Slot } from '@radix-ui/react-slot'
 import { cva } from 'class-variance-authority'
 import * as React from 'react'
@@ -37,3 +38,32 @@ function Badge({
 }
 
 export { Badge, badgeVariants }
+
+const textTone: Record<NodeLatencyCardTone, string> = {
+  success: 'text-primary',
+  failure: 'text-destructive',
+  unavailable: 'text-muted-foreground',
+}
+
+export function LatencyBadge({
+  children,
+  tone = 'unavailable',
+  className,
+}: {
+  children: React.ReactNode
+  tone?: NodeLatencyCardTone
+  className?: string
+}) {
+  return (
+    <span
+      data-latency={tone}
+      className={cn(
+        'inline-block w-fit max-w-full rounded-full border border-border bg-muted px-2 py-1 align-middle text-[11px] font-semibold leading-tight tabular-nums sm:text-xs',
+        textTone[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  )
+}

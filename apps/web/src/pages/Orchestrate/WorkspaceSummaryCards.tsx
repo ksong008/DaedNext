@@ -18,7 +18,7 @@ import { toast } from 'sonner'
 import { useGeodataSettingsQuery, useUpdateGeodataMutation, useUpdateGeodataSourceMutation } from '~/apis'
 
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
-import { Badge } from '~/components/ui/badge'
+import { Badge, LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
@@ -28,7 +28,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip
 import { cn } from '~/lib/utils'
 import { fallbackEndpoint } from '~/utils/dnsAddress'
 import { hasDefaultRoutes, interfaceAddresses } from '~/utils/interfaces'
-import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
+import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 
 const summaryActionButtonClassName =
   'max-w-[7.5rem] shrink-0 rounded-full border-primary/14 bg-primary/7 px-2.5 text-primary shadow-none hover:border-primary/24 hover:bg-primary/12 hover:text-primary sm:max-w-[10rem] dark:border-primary/16 dark:bg-primary/8 dark:hover:bg-primary/12'
@@ -41,12 +41,6 @@ const summaryResourceCardClassName =
 
 const summaryStatusPillClassName =
   'rounded-full border border-primary/12 bg-primary/8 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/8'
-
-const summaryDataPillClassName =
-  'rounded-full bg-muted/64 px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted/64'
-
-const summaryLatencyPillClassName =
-  'rounded-full border border-primary/10 bg-primary/6 px-2.5 py-1 text-xs font-medium text-primary/78 hover:bg-primary/6'
 
 const summaryTypePillClassName =
   'rounded-full bg-primary/7 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/7 sm:px-2.5 sm:text-xs'
@@ -379,7 +373,6 @@ function CurrentGroupPathCard({
   policy,
   policyLabel,
   destination,
-  latencyTitle,
   latencyLabel,
   latencyTone = 'unavailable',
   editGroupLabel,
@@ -390,7 +383,6 @@ function CurrentGroupPathCard({
   policy?: string
   policyLabel: string
   destination?: SummaryDestination
-  latencyTitle: string
   latencyLabel?: string
   latencyTone?: 'success' | 'failure' | 'unavailable'
   editGroupLabel?: string
@@ -476,14 +468,9 @@ function CurrentGroupPathCard({
           <span className="mr-1 shrink-0 text-primary/70">{policyLabel}</span>
           <span className="truncate">{policy || '—'}</span>
         </Badge>
-        <Badge
-          className={cn(summaryLatencyPillClassName, 'shrink-0 justify-self-end px-2 text-[11px] sm:px-2.5 sm:text-xs')}
-        >
-          <span className="mr-1 opacity-70">{latencyTitle}</span>
-          <span className={cn('font-semibold', latencyTone === 'failure' ? 'text-destructive' : 'text-primary')}>
-            {latencyLabel || '—'}
-          </span>
-        </Badge>
+        <LatencyBadge tone={latencyTone} className="justify-self-end">
+          {latencyLabel || '—'}
+        </LatencyBadge>
       </div>
     </article>
   )
@@ -496,8 +483,6 @@ function NodeRow({
   protocol,
   transport,
   latencyLabel,
-  warn,
-  muted,
 }: {
   rank: number
   title: string
@@ -505,8 +490,6 @@ function NodeRow({
   protocol?: string
   transport?: string
   latencyLabel: string
-  warn?: boolean
-  muted?: boolean
 }) {
   return (
     <div
@@ -525,18 +508,7 @@ function NodeRow({
         </div>
         <span className="block truncate text-sm text-muted-foreground">{subtitle}</span>
       </div>
-      <Badge
-        className={cn(
-          'max-w-[6.5rem] truncate sm:max-w-none',
-          muted
-            ? summaryDataPillClassName
-            : warn
-              ? 'rounded-full bg-destructive/8 px-2.5 py-1 text-xs font-medium text-destructive hover:bg-destructive/8'
-              : summaryStatusPillClassName,
-        )}
-      >
-        {latencyLabel}
-      </Badge>
+      <LatencyBadge tone="success">{latencyLabel}</LatencyBadge>
     </div>
   )
 }
@@ -582,39 +554,6 @@ function SummarySplitActions({
       </button>
     </div>
   )
-}
-
-function formatLatencyLabel(result?: NodeLatencyProbeResult) {
-  if (!result) return undefined
-  return formatNodeLatencyCardLabel(result, '') || undefined
-}
-
-function formatLatencyTone(result?: NodeLatencyProbeResult) {
-  return getNodeLatencyCardTone(result)
-}
-
-function formatBestLatencyLabel(nodes: NodeResource[], nodeLatencies?: Record<string, NodeLatencyProbeResult>) {
-  const results = nodes.map((node) => nodeLatencies?.[node.id]).filter(Boolean) as NodeLatencyProbeResult[]
-  const latencies = results
-    .map((result) => result.latencyMs)
-    .filter((latency): latency is number => typeof latency === 'number')
-
-  if (latencies.length === 0) {
-    return results.some((result) => result.message && result.message !== 'no latency result') ? 'fail' : undefined
-  }
-
-  return `${Math.min(...latencies)} ms`
-}
-
-function formatBestLatencyTone(nodes: NodeResource[], nodeLatencies?: Record<string, NodeLatencyProbeResult>) {
-  const results = nodes.map((node) => nodeLatencies?.[node.id]).filter(Boolean) as NodeLatencyProbeResult[]
-  if (results.some((result) => typeof result.latencyMs === 'number' && Number.isFinite(result.latencyMs))) {
-    return 'success'
-  }
-  if (results.length > 0) {
-    return 'failure'
-  }
-  return 'unavailable'
 }
 
 function getNodeDisplayName(node: NodeResource) {
@@ -681,7 +620,10 @@ function getTopNodes(
     seenNodeIds.add(node.id)
   }
 
-  return rankedNodes.sort((left, right) => left.latency - right.latency).slice(0, 3)
+  return rankedNodes
+    .filter((row) => Number.isFinite(row.latency))
+    .sort((left, right) => left.latency - right.latency)
+    .slice(0, 3)
 }
 
 export const WorkspaceSummaryCards = memo(
@@ -783,24 +725,14 @@ export const WorkspaceSummaryCards = memo(
                     tooltipNodes: candidateNodes.map(getNodeIdentity),
                   }
               : undefined
-          const latencyNodes = resolvedCandidateNode ? [resolvedCandidateNode] : candidateNodes
-          const latencyCount = resolvedCandidateNode ? 1 : candidateCount
-          const hasLatencyNodes = latencyNodes.length > 0
-          const hasMultipleLatencyNodes = latencyCount > 1
-
+          // Summary samples are truncated and cannot represent a group's minimum.
+          const result = resolvedCandidateNode ? nodeLatencies?.[resolvedCandidateNode.id] : undefined
           return {
             group,
             destination,
-            latencyLabel: hasLatencyNodes
-              ? hasMultipleLatencyNodes
-                ? (formatBestLatencyLabel(latencyNodes, nodeLatencies) ?? t('latency.unavailable'))
-                : (formatLatencyLabel(nodeLatencies?.[latencyNodes[0].id]) ?? t('latency.unavailable'))
-              : '—',
-            latencyTone: hasLatencyNodes
-              ? hasMultipleLatencyNodes
-                ? formatBestLatencyTone(latencyNodes, nodeLatencies)
-                : formatLatencyTone(nodeLatencies?.[latencyNodes[0].id])
-              : 'unavailable',
+            selected: !!runtimeSelectedNode,
+            latencyLabel: cardLatency(result, t),
+            latencyTone: getNodeLatencyCardTone(result),
           }
         }),
       [groups, nodeLatencies, t],
@@ -986,15 +918,14 @@ export const WorkspaceSummaryCards = memo(
             onAction={onOpenGroup}
           >
             <div className="min-h-0 max-h-[340px] flex-1 space-y-2.5 overflow-y-auto overscroll-contain py-0.5 pr-1 lg:max-h-none">
-              {groupPathCards.map(({ group, destination, latencyLabel, latencyTone }) => (
+              {groupPathCards.map(({ group, destination, selected, latencyLabel, latencyTone }) => (
                 <CurrentGroupPathCard
                   key={group.id}
                   groupName={group.name || '—'}
-                  currentLabel={t('workspaceSummary.currentGroup')}
+                  currentLabel={selected ? t('latency.current') : t('latency.candidate')}
                   policy={group.policy}
                   policyLabel={t('policy')}
                   destination={destination}
-                  latencyTitle={t('latency.label')}
                   latencyLabel={latencyLabel}
                   latencyTone={latencyTone}
                   editGroupLabel={t('groupPicker.editGroupResources')}
@@ -1014,8 +945,8 @@ export const WorkspaceSummaryCards = memo(
           >
             <div className="min-h-0 max-h-[326px] space-y-2 overflow-y-auto overscroll-contain pr-1 lg:max-h-[276px]">
               <div className="space-y-2">
-                {topNodes.map(({ node, latency, source }, index) => {
-                  const hasLatency = Number.isFinite(latency)
+                {topNodes.length === 0 && <p className="text-sm text-muted-foreground">{t('latency.empty')}</p>}
+                {topNodes.map(({ node, source }, index) => {
                   const sourceLabel =
                     source.type === 'subscription'
                       ? `${t('workspaceSummary.fromSubscription')} · ${source.name}`
@@ -1030,9 +961,7 @@ export const WorkspaceSummaryCards = memo(
                       subtitle={nodeMeta}
                       protocol={node.protocol || undefined}
                       transport={node.transport || undefined}
-                      latencyLabel={hasLatency ? `${latency} ms` : t('latency.unavailable')}
-                      warn={hasLatency && latency >= 80}
-                      muted={!hasLatency}
+                      latencyLabel={cardLatency(nodeLatencies?.[node.id], t)}
                     />
                   )
                 })}

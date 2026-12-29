@@ -135,4 +135,5 @@ async function mount() {
     </QueryClientProvider>,
   )
 }
-void mount()
+if (location.search === '?latency') void import('./latency.jsx').then((m) => m.mountLatency())
+else void mount()

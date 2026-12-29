@@ -2,6 +2,7 @@ import type { DraggableProvided, DraggableStateSnapshot } from '@hello-pangea/dn
 import { Draggable } from '@hello-pangea/dnd'
 import { GripVertical, X } from 'lucide-react'
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
+import { LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { SimpleTooltip } from '~/components/ui/tooltip'
 import { cn } from '~/lib/utils'
@@ -15,7 +16,7 @@ export function DraggableResourceBadge({
   transport,
   subtitle,
   meta,
-  metaTone = 'success',
+  metaTone,
   onRemove,
   children,
 }: {
@@ -59,18 +60,9 @@ export function DraggableResourceBadge({
       </div>
 
       {meta && (
-        <span
-          className={cn(
-            'shrink-0 text-[10px] font-medium',
-            metaTone === 'failure'
-              ? 'text-destructive'
-              : metaTone === 'success'
-                ? 'text-primary'
-                : 'text-muted-foreground',
-          )}
-        >
+        <LatencyBadge tone={metaTone} className="max-w-[52%] shrink-0">
           {meta}
-        </span>
+        </LatencyBadge>
       )}
 
       {/* Remove button */}

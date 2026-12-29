@@ -37,6 +37,7 @@ export const mockGeneral: GeneralStateView = {
     dae: {
       running: true,
       modified: false,
+      runtimeRevision: { desiredMatchesActive: true, activationIdentityConsistent: true },
       version: 'v0.8.0',
       residentRuntimeProfile: { name: 'balanced', environmentOverride: false },
       netnsLinkMode: 'netkit',

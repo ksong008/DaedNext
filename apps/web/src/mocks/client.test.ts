@@ -33,16 +33,16 @@ describe('mock API client group resource mutations', () => {
       items: Array<{ id: string; alive: boolean }>
       admission: 'started' | 'existing'
       job: { id: number; status: string; total: number; completed: number }
-    }>('/nodes/latencies')
+    }>('/nodes/latencies', { scope: 'all', client_request_id: 'mock-test' })
 
     expect(response.items.length).toBeGreaterThan(0)
     expect(response.admission).toBe('started')
-    expect(response.job.status).toBe('finished')
+    expect(response.job.status).toBe('completed')
     expect(response.job.completed).toBe(response.job.total)
 
     const jobResponse = await client.get<{ job: { id: number; status: string } | null }>('/nodes/latencies/job')
     expect(jobResponse.job?.id).toBe(response.job.id)
-    expect(jobResponse.job?.status).toBe('finished')
+    expect(jobResponse.job?.status).toBe('completed')
   })
 
   it('serves lightweight section and group summaries without full resource expansion', async () => {
@@ -201,4 +201,21 @@ describe('mock API client group resource mutations', () => {
       subscriptions: [{ nameFilter, matchedCount: 1 }],
     })
   })
+})
+
+it('rejects empty selection and recovers the original job by its request key', async () => {
+  const client = new MockAPIClient('')
+  const path = '/nodes/latencies'
+  const request = { scope: 'all', client_request_id: 'retry' }
+  await expect(client.post(path, {})).rejects.toThrow()
+  await expect(client.post(path, { ...request, scope: 'selected', ids: [] })).rejects.toThrow()
+  const first = await client.post<{ job: { job_id: string } }>(path, request)
+  const retry = await client.post<{ job: { job_id: string } }>(path, request)
+  expect(retry.job.job_id).toBe(first.job.job_id)
+  await expect(client.post(path, { ...request, scope: 'selected', ids: [1] })).rejects.toThrow('request_id_conflict')
+  await client.post(path, { ...request, client_request_id: 'independent' })
+  const recovered = await client.get<{ job: { job_id: string } }>('/nodes/latencies/job', {
+    client_request_id: 'retry',
+  })
+  expect(recovered.job.job_id).toBe(first.job.job_id)
 })

@@ -3,11 +3,21 @@ import type { NodeLatencyJob, NodeLatencyJobView } from './types'
 
 import { queryOptions } from '@tanstack/react-query'
 
-import { nodeLatencyJobRefetchInterval } from './node_latency_job'
+import { latestLatencyView, nodeLatencyJobRefetchInterval } from './node_latency_job'
 import { webQueryKeys } from './query_cache'
 
-interface NodeLatencyJobAPI {
-  id: number
+export interface NodeLatencyJobAPI {
+  snapshot_seq?: number
+  recovered?: boolean
+  failed_ids?: number[]
+  unfinished_ids?: number[]
+  partial?: number
+  timeouts?: number
+  id?: number
+  job_id?: string
+  revision?: number
+  unfinished?: number
+  saved?: number
   status: string
   total: number
   completed: number
@@ -20,9 +30,18 @@ interface NodeLatencyJobAPI {
 }
 
 export function adaptNodeLatencyJob(job?: NodeLatencyJobAPI | null): NodeLatencyJob | null {
-  if (!job) return null
+  if (!job || (!job.job_id && job.id === undefined)) return null
   return {
-    id: String(job.id),
+    id: job.job_id ?? String(job.id),
+    revision: job.revision,
+    snapshotSeq: job.snapshot_seq,
+    recovered: job.recovered,
+    failedIds: job.failed_ids?.map(String),
+    unfinishedIds: job.unfinished_ids?.map(String),
+    partial: job.partial,
+    timeouts: job.timeouts,
+    unfinished: job.unfinished,
+    saved: job.saved,
     status: job.status,
     total: job.total,
     completed: job.completed,
@@ -44,6 +63,8 @@ export function nodeLatencyJobQueryOptions(apiClient: APIClientInterface, refetc
       })
       return { job: adaptNodeLatencyJob(data.job) }
     },
+    structuralSharing: (oldData, next) =>
+      latestLatencyView(oldData as NodeLatencyJobView | undefined, next as NodeLatencyJobView),
     placeholderData: (previousData) => previousData,
     refetchInterval: (query) => nodeLatencyJobRefetchInterval(query.state.data?.job, refetchIntervalMs),
     refetchIntervalInBackground: false,

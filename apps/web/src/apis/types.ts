@@ -620,7 +620,33 @@ export interface TrafficOverviewQueryData {
   }>
 }
 
+export interface LatencyFamily {
+  error_kind?:
+    | 'timeout'
+    | 'dns_error'
+    | 'connect_error'
+    | 'tls_error'
+    | 'http_error'
+    | 'unsupported_family'
+    | 'unknown'
+    | null
+  family: 'ipv4' | 'ipv6'
+  probeType: string
+  testedAt: string
+  status: 'ok' | 'timeout' | 'failed' | 'not_applicable'
+  alive: boolean
+  latencyMs?: number | null
+  lastSuccessMs?: number | null
+  lastSuccessAt?: string | null
+}
 export interface NodeLatencyProbeResult {
+  familyResults?: LatencyFamily[]
+  ttlSec?: number
+  serverOffset?: number
+  sampledAt?: number
+  needsRetest?: boolean
+  rankFamily?: string
+  expiredLatency?: { ms: number; family: 'ipv4' | 'ipv6' }
   id: string
   latencyMs?: number | null
   alive: boolean
@@ -629,6 +655,15 @@ export interface NodeLatencyProbeResult {
 }
 
 export interface NodeLatencyJob {
+  snapshotSeq?: number
+  recovered?: boolean
+  failedIds?: string[]
+  unfinishedIds?: string[]
+  partial?: number
+  timeouts?: number
+  revision?: number
+  unfinished?: number
+  saved?: number
   id: string
   status: string
   total: number

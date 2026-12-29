@@ -2,7 +2,7 @@ import type { NodeLatencyProbeResult } from '~/apis'
 import type { NodeListView } from '~/apis/types'
 import type { QRCodeModalRef } from '~/components/QRCodeModal.tsx'
 import { Droppable } from '@hello-pangea/dnd'
-import { Cloud, CloudUpload, Eye, FileInput, Pencil } from 'lucide-react'
+import { Cloud, CloudUpload, Eye, FileInput, Gauge, Pencil } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useImportNodesMutation, useRemoveNodesMutation } from '~/apis/index.ts'
@@ -11,19 +11,22 @@ import { ImportResourceFormModal } from '~/components/ImportResourceFormModal.ts
 import { ConfigureNodeFormModal, SortableNodeCard } from '~/components/index.ts'
 import { QRCodeModal } from '~/components/QRCodeModal.tsx'
 import { Section } from '~/components/Section.tsx'
+import { LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button.tsx'
 import { SimpleTooltip } from '~/components/ui/tooltip.tsx'
 import { cn } from '~/lib/utils'
-import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
+import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 import { NODE_DROPPABLE_ID } from './dndConstants'
 
 export function NodeResource({
   sortedNodes,
   highlight,
   nodeLatencies,
+  onProbe,
 }: {
   sortedNodes: NodeListView['nodes']['items']
   highlight?: boolean
+  onProbe?: (id: string) => void
   nodeLatencies?: Record<string, NodeLatencyProbeResult>
 }) {
   const { t } = useTranslation()
@@ -87,6 +90,18 @@ export function NodeResource({
                   transport={transport}
                   actions={
                     <Fragment>
+                      <SimpleTooltip label={t('latency.single')}>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          aria-label={t('latency.single')}
+                          disabled={!onProbe}
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                          onClick={() => onProbe?.(id)}
+                        >
+                          <Gauge className="h-4 w-4" />
+                        </Button>
+                      </SimpleTooltip>
                       <SimpleTooltip label={t('actions.edit')}>
                         <Button
                           aria-label={t('actions.edit')}
@@ -127,16 +142,7 @@ export function NodeResource({
                   }
                   onRemove={() => removeNodesMutation.mutate([id])}
                 >
-                  {latencyResult && (
-                    <p
-                      className={cn(
-                        'text-xs font-medium',
-                        latencyTone === 'failure' ? 'text-destructive' : 'text-primary',
-                      )}
-                    >
-                      {formatNodeLatencyCardLabel(latencyResult, t('latency.unavailable'))}
-                    </p>
-                  )}
+                  {latencyResult && <LatencyBadge tone={latencyTone}>{cardLatency(latencyResult, t)}</LatencyBadge>}
                   {name && tag && name !== tag && <p className="text-xs opacity-70">{name}</p>}
                   <Spoiler label={link} showLabel={t('actions.show sensitive')} hideLabel={t('actions.hide')} />
                 </SortableNodeCard>

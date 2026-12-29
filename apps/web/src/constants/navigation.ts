@@ -1,8 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
-import { Activity, Cloud, CloudCog, FileText, Globe2, Route, Settings, Table2 } from 'lucide-react'
+import { Activity, Cloud, CloudCog, FileText, Gauge, Globe2, Route, Settings, Table2 } from 'lucide-react'
 
 export const ORCHESTRATE_SECTION_IDS = {
   overview: 'overview',
+  diagnostics: 'diagnostics',
   log: 'log',
   config: 'config',
   dns: 'dns',
@@ -16,6 +17,7 @@ export type OrchestrateSectionKey = keyof typeof ORCHESTRATE_SECTION_IDS
 export type OrchestrateSectionId = (typeof ORCHESTRATE_SECTION_IDS)[OrchestrateSectionKey]
 export type ShellNavLabelKey =
   | 'shell.overview'
+  | 'latency.panel'
   | 'log'
   | 'config'
   | 'dns'
@@ -38,6 +40,12 @@ export const SHELL_NAV_ITEMS: ShellNavItem[] = [
     id: ORCHESTRATE_SECTION_IDS.overview,
     labelKey: 'shell.overview',
     icon: Activity,
+  },
+  {
+    key: 'diagnostics',
+    id: ORCHESTRATE_SECTION_IDS.diagnostics,
+    labelKey: 'latency.panel',
+    icon: Gauge,
   },
   {
     key: 'log',
@@ -86,7 +94,7 @@ export const SHELL_NAV_ITEMS: ShellNavItem[] = [
 export const SHELL_NAV_GROUPS: Array<{ labelKey: ShellNavGroupLabelKey; items: OrchestrateSectionKey[] }> = [
   {
     labelKey: 'shell.groups.monitor',
-    items: ['overview', 'log'],
+    items: ['overview', 'diagnostics', 'log'],
   },
   {
     labelKey: 'shell.groups.resources',
@@ -96,6 +104,7 @@ export const SHELL_NAV_GROUPS: Array<{ labelKey: ShellNavGroupLabelKey; items: O
 
 export const SHELL_MOBILE_PRIMARY_ITEMS: OrchestrateSectionKey[] = [
   'overview',
+  'diagnostics',
   'log',
   'config',
   'dns',

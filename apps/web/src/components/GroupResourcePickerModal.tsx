@@ -2,14 +2,16 @@ import type { ReactNode } from 'react'
 import type { FilterDraft } from '~/apis/subscription_filters'
 import type { GroupResource, GroupSummaryResource, PoolFilter, PoolPreset } from '~/apis/types'
 import type { GroupPickerSelectionMode } from '~/components/group_picker_selection'
+import type { NodeLatencyCardTone } from '~/utils/node_display'
 import { Search } from 'lucide-react'
-
 import { useMemo, useState } from 'react'
+
 import { useTranslation } from 'react-i18next'
 import { useGroupSubscriptionFilterPreviewQuery, useReplaceGroupSubscriptionsMutation } from '~/apis'
 import { draftBindings, filterDraft, poolDocument, poolDrafts } from '~/apis/subscription_filters'
 import { nextGroupPickerSelectedIds } from '~/components/group_picker_selection'
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
+import { LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
@@ -34,7 +36,7 @@ export interface GroupPickerItem {
   meta?: string
   metaTone?: 'default' | 'primary'
   latency?: string
-  latencyTone?: 'default' | 'primary' | 'destructive'
+  latencyTone?: NodeLatencyCardTone
   badge?: ReactNode
   protocols?: string[]
   keywords?: string[]
@@ -246,18 +248,12 @@ function SelectionDialog({
                             </div>
 
                             {item.latency && (
-                              <span
-                                className={cn(
-                                  'inline-block min-w-0 max-w-full truncate self-start rounded-full px-2.5 py-1 text-[10px] font-semibold leading-none sm:mt-0.5 sm:max-w-[13rem]',
-                                  item.latencyTone === 'primary'
-                                    ? 'bg-primary/10 text-primary'
-                                    : item.latencyTone === 'destructive'
-                                      ? 'bg-destructive/10 text-destructive'
-                                      : 'bg-muted text-muted-foreground',
-                                )}
+                              <LatencyBadge
+                                tone={item.latencyTone}
+                                className="min-w-0 self-start sm:mt-0.5 sm:max-w-[13rem]"
                               >
                                 {item.latency}
-                              </span>
+                              </LatencyBadge>
                             )}
                           </div>
                         )}

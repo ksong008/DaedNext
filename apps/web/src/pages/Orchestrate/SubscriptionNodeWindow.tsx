@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 
 import { DraggableResourceBadge } from '~/components/DraggableResourceBadge'
 import { Button } from '~/components/ui/button'
-import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
+import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 import {
   createSubscriptionNodeWindowKey,
   nextSubscriptionNodeWindowSize,
@@ -63,7 +63,7 @@ function ProgressiveSubscriptionNodeWindow({ subscriptionId, nodes, nodeLatencie
                   name={name}
                   protocol={protocol}
                   transport={transport}
-                  meta={latencyResult ? formatNodeLatencyCardLabel(latencyResult, 'N/A') : undefined}
+                  meta={latencyResult ? cardLatency(latencyResult, t) : undefined}
                   metaTone={getNodeLatencyCardTone(latencyResult)}
                 >
                   {name}

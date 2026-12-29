@@ -7,7 +7,7 @@ import { SortableResourceBadge } from '~/components/SortableResourceBadge'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
 import { groupSortOrdersAtom } from '~/store'
-import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
+import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 import { reconcileSortOrder } from '~/utils/sort_order'
 
 interface GroupNode {
@@ -259,7 +259,7 @@ export function SortableGroupContent({
               protocol={protocol}
               transport={transport || undefined}
               address={address}
-              meta={formatNodeLatencyCardLabel(latencyResult, t('latency.unavailable'))}
+              meta={cardLatency(latencyResult, t)}
               metaTone={latencyTone}
               onRemove={() => onDelNode(nodeId)}
             />

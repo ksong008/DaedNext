@@ -156,6 +156,7 @@ export class APIResponseError extends Error {
     readonly diagnostics?: ReturnType<typeof reloadDiagnostics>,
     readonly deletion?: { confirmation: string; groups: { name: string }[] },
     readonly pinEdit?: { confirmation: string; groups: { name: string }[] },
+    readonly latencyJob?: import('./node_latency_job_query').NodeLatencyJobAPI,
   ) {
     super(message)
     this.name = 'APIResponseError'
@@ -284,6 +285,9 @@ export class APIClient implements APIClientInterface {
           path === '/runtime/reload' ? reloadDiagnostics(payload, response.headers.get('Retry-After')) : undefined,
           path === '/subscriptions' ? challenge : undefined,
           path.startsWith('/nodes/') ? challenge : undefined,
+          path === '/nodes/latencies' && response.status === 409
+            ? (payload as { job?: import('./node_latency_job_query').NodeLatencyJobAPI })?.job
+            : undefined,
         )
       }
 
