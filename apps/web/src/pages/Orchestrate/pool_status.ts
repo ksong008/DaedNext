@@ -21,3 +21,20 @@ function configStatus(daemon: DaemonState | undefined, blocked: boolean) {
 }
 
 export type ConfigStatus = ReturnType<typeof configStatus>
+
+export function tcpGroupHealth(
+  group: Pick<
+    GroupSummaryResource,
+    'policy' | 'runtimeAliveCandidateCount' | 'runtimeTcpInitializing' | 'runtimeCandidateCount'
+  >,
+) {
+  if (
+    group.policy === 'fixed' ||
+    group.runtimeTcpInitializing == null ||
+    group.runtimeAliveCandidateCount == null ||
+    !group.runtimeCandidateCount
+  )
+    return null
+  if (group.runtimeAliveCandidateCount > 0) return 'ready'
+  return group.runtimeTcpInitializing ? 'pending' : 'down'
+}

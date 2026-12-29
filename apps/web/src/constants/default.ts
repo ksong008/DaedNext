@@ -36,7 +36,7 @@ export const DEFAULT_TPROXY_PORT_PROTECT = true
 export const DEFAULT_SO_MARK_FROM_DAE = 0
 export const DEFAULT_ALLOW_INSECURE = false
 export const DEFAULT_CHECK_INTERVAL_SECONDS = 30
-export const DEFAULT_CHECK_TOLERANCE_MS = 0
+export const DEFAULT_CHECK_TOLERANCE_MS = 20
 export const DEFAULT_SNIFFING_TIMEOUT_MS = 100
 export const DEFAULT_UDP_CHECK_DNS = ['dns.google:53', '8.8.8.8', '2001:4860:4860::8888']
 export const DEFAULT_TCP_CHECK_URL = ['http://cp.cloudflare.com', '1.1.1.1', '2606:4700:4700::1111']
@@ -88,7 +88,7 @@ export function DEFAULT_CONFIG_WITH_LAN_INTERFACEs(interfaces: string[] = []): G
   }
 }
 
-export const DEFAULT_GROUP_POLICY = Policy.Random
+export const DEFAULT_GROUP_POLICY = Policy.MinMovingAvg
 
 export const DEFAULT_ROUTING = `
 pname(NetworkManager, systemd-resolved, dnsmasq) -> must_direct

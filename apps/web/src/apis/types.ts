@@ -40,6 +40,7 @@ export interface GlobalInput {
   tcpCheckUrl?: string[]
   dialMode?: string
   tcpCheckHttpMethod?: string
+  tcpCheckHttpStatus?: string
   disableWaitingNetwork?: boolean
   autoConfigKernelParameter?: boolean
   tlsImplementation?: string
@@ -203,6 +204,8 @@ export interface GroupSummaryResource extends PoolState {
   runtimeSelectedLatencyMs?: number | null
   runtimeSelectionSource?: string | null
   runtimeAliveCandidateCount?: number | null
+  runtimeTcpInitializing?: boolean | null
+  runtimeCandidateCount?: number | null
   subscriptions: GroupSummarySubscriptionResource[]
 }
 
@@ -220,6 +223,7 @@ export interface ConfigGlobal {
   fallbackResolver: string
   dialMode: string
   tcpCheckHttpMethod: string
+  tcpCheckHttpStatus?: string
   disableWaitingNetwork: boolean
   autoConfigKernelParameter: boolean
   sniffingTimeout: string

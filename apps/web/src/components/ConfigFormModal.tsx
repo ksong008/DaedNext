@@ -62,6 +62,7 @@ import {
   TcpCheckHttpMethod,
   TLSImplementation,
   UTLSImitate,
+  validCheckStatus,
 } from '~/constants'
 import { useSetValue } from '~/hooks/useSetValue'
 import { deriveTime } from '~/utils'
@@ -94,7 +95,8 @@ const schema = z.looseObject({
   udpCheckDns: z.array(z.string().min(1, 'Required')).min(1),
   tcpCheckUrl: z.array(z.string().min(1, 'Required')).min(1),
   dialMode: z.string(),
-  tcpCheckHttpMethod: z.string(),
+  tcpCheckHttpMethod: z.enum(['GET', 'HEAD']),
+  tcpCheckHttpStatus: z.string().refine(validCheckStatus),
   disableWaitingNetwork: z.boolean(),
   autoConfigKernelParameter: z.boolean(),
   tlsImplementation: z.string(),
@@ -131,6 +133,7 @@ const defaultValues: FormValues = {
   tcpCheckUrl: DEFAULT_TCP_CHECK_URL,
   dialMode: DEFAULT_DIAL_MODE,
   tcpCheckHttpMethod: DEFAULT_TCP_CHECK_HTTP_METHOD,
+  tcpCheckHttpStatus: '',
   disableWaitingNetwork: DEFAULT_DISABLE_WAITING_NETWORK,
   autoConfigKernelParameter: DEFAULT_AUTO_CONFIG_KERNEL_PARAMETER,
   tlsImplementation: DEFAULT_TLS_IMPLEMENTATION,
@@ -172,6 +175,8 @@ function toFormValues(
     checkToleranceMS: deriveTime(checkTolerance, 'ms'),
     sniffingTimeoutMS: deriveTime(sniffingTimeout, 'ms'),
     ...rest,
+    tcpCheckHttpMethod: rest.tcpCheckHttpMethod === 'GET' ? 'GET' : 'HEAD',
+    tcpCheckHttpStatus: rest.tcpCheckHttpStatus ?? '',
   }
 }
 
@@ -611,7 +616,16 @@ export function ConfigFormDrawer({
                             description={t('descriptions.config.tcpCheckHttpMethod')}
                             data={Object.values(TcpCheckHttpMethod).map((method) => ({ label: method, value: method }))}
                             value={formValues.tcpCheckHttpMethod}
-                            onChange={(val) => setValue('tcpCheckHttpMethod', val || '')}
+                            onChange={(val) => setValue('tcpCheckHttpMethod', val === 'GET' ? 'GET' : 'HEAD')}
+                          />
+                          <Input
+                            data-testid="check-http-status"
+                            label={t('tcpCheckHttpStatus')}
+                            description={t('descriptions.config.tcpCheckHttpStatus')}
+                            placeholder="200,204"
+                            value={formValues.tcpCheckHttpStatus ?? ''}
+                            error={errors.tcpCheckHttpStatus ? t('probeStatusInvalid') : undefined}
+                            onChange={(e) => setValue('tcpCheckHttpStatus', e.target.value)}
                           />
 
                           <InputList

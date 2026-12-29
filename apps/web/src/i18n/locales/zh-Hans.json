@@ -1,4 +1,19 @@
 {
+  "tcpCheckHttpStatus": "期望 HTTP 状态码",
+  "probeStatusAuto": "自动（2xx 或路径指定值）",
+  "probeStatusInvalid": "请使用英文逗号分隔 200 至 599 的状态码",
+  "groupPolicies": {
+    "min_moving_avg": "移动平均最低延迟",
+    "min_avg10": "近十次平均最低延迟",
+    "min": "最近一次最低延迟",
+    "random": "随机选择",
+    "fixed": "固定节点"
+  },
+  "groupCheck": {
+    "pending": "TCP 检测中",
+    "down": "TCP 暂无可用节点",
+    "ready": "TCP 可用 {{alive}}/{{total}}"
+  },
   "reloadFeedback": {
     "ids": "出口编号剩余 {{remaining}} / {{capacity}}，已保留 {{retired}}，本次新增 {{required}}。",
     "interruption": "{{reason}}，需要重新绑定内核资源，现有连接可能中断。继续重载吗？",
@@ -246,7 +261,8 @@
       "lanInterface": "要绑定的 LAN 接口。如果您想代理局域网，请使用它。",
       "sniffingTimeout": "等待第一次发送数据以进行嗅探时超时。如果拨号模式为 ip，则始终为 0。将其设置得更高在高延迟局域网网络中很有用。",
       "soMarkFromDae": "如果不是 0，则从 dae 发送的流量将被设置套接字标记（SO_MARK）。这对于使用 iptables/nftables 透明代理规则避免流量循环非常有用。",
-      "tcpCheckHttpMethod": "对 TCP 检测链接的 HTTP 请求方法。默认情况下使用 HEAD，因为某些服务器实现绕过了对此类流量的核算。",
+      "tcpCheckHttpMethod": "默认使用 HEAD，检测站点不支持时可改用 GET。",
+      "tcpCheckHttpStatus": "留空接受 2xx。可用英文逗号指定多个状态码。路径末尾的 generate_204 等规则优先。",
       "tcpCheckUrl": "如果您在本地有 dual stack（双协议栈），URL 的域名解析应该同时具有 IPv4 和 IPv6。第一个是 URL，其他是 IP 地址（如果给定的话）。考虑到流量消耗，建议选择具有 anycast IP 且响应较少的站点。",
       "tlsImplementation": "TLS 实现。tls 是使用 Go 的 crypto/tls。utls 是使用 utls，它可以模仿浏览器的客户端 Hello。",
       "tproxyPort": "要监听的透明代理端口。合法范围是 0 - 65535。它不是 HTTP/SOCKS 端口，仅由 eBPF 程序使用。在正常情况下，您不需要使用它。",

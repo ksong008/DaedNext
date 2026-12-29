@@ -16,8 +16,8 @@ import { memo, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useGeodataSettingsQuery, useUpdateGeodataMutation, useUpdateGeodataSourceMutation } from '~/apis'
-
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
+
 import { Badge, LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
@@ -29,6 +29,7 @@ import { cn } from '~/lib/utils'
 import { fallbackEndpoint } from '~/utils/dnsAddress'
 import { hasDefaultRoutes, interfaceAddresses } from '~/utils/interfaces'
 import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
+import { tcpGroupHealth } from './pool_status'
 
 const summaryActionButtonClassName =
   'max-w-[7.5rem] shrink-0 rounded-full border-primary/14 bg-primary/7 px-2.5 text-primary shadow-none hover:border-primary/24 hover:bg-primary/12 hover:text-primary sm:max-w-[10rem] dark:border-primary/16 dark:bg-primary/8 dark:hover:bg-primary/12'
@@ -372,6 +373,8 @@ function CurrentGroupPathCard({
   currentLabel,
   policy,
   policyLabel,
+  healthLabel,
+  failed,
   destination,
   latencyLabel,
   latencyTone = 'unavailable',
@@ -382,6 +385,8 @@ function CurrentGroupPathCard({
   currentLabel: string
   policy?: string
   policyLabel: string
+  healthLabel?: string
+  failed?: boolean
   destination?: SummaryDestination
   latencyLabel?: string
   latencyTone?: 'success' | 'failure' | 'unavailable'
@@ -463,6 +468,11 @@ function CurrentGroupPathCard({
         </div>
       </div>
 
+      {healthLabel && (
+        <div className={cn('mt-2 text-xs tabular-nums', failed ? 'text-destructive' : 'text-muted-foreground')}>
+          {healthLabel}
+        </div>
+      )}
       <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-border/55 pt-2.5 sm:mt-3">
         <Badge className={cn(summaryTypePillClassName, 'min-w-0 max-w-full justify-self-start')}>
           <span className="mr-1 shrink-0 text-primary/70">{policyLabel}</span>
@@ -701,6 +711,13 @@ export const WorkspaceSummaryCards = memo(
             group.sampleMaterializedCandidates.length > 0 ? group.sampleMaterializedCandidates : fallbackCandidateNodes
           const fallbackCandidateCount = directNodes.length > 0 ? group.nodeCount : subscriptionMatchedCount
           const candidateCount = group.materializedCandidateCount || fallbackCandidateCount
+          const health = tcpGroupHealth(group)
+          const healthLabel = health
+            ? t(`groupCheck.${health}` as 'groupCheck.ready', {
+                alive: group.runtimeAliveCandidateCount ?? 0,
+                total: group.runtimeCandidateCount ?? 0,
+              })
+            : undefined
           const runtimeSelectedNode = group.runtimeSelectedNode ?? null
           const resolvedCandidateNode =
             runtimeSelectedNode ?? (isRandomGroup ? null : (group.currentNode ?? group.bestNode ?? null))
@@ -731,6 +748,8 @@ export const WorkspaceSummaryCards = memo(
             group,
             destination,
             selected: !!runtimeSelectedNode,
+            healthLabel,
+            failed: health === 'down',
             latencyLabel: cardLatency(result, t),
             latencyTone: getNodeLatencyCardTone(result),
           }
@@ -918,20 +937,24 @@ export const WorkspaceSummaryCards = memo(
             onAction={onOpenGroup}
           >
             <div className="min-h-0 max-h-[340px] flex-1 space-y-2.5 overflow-y-auto overscroll-contain py-0.5 pr-1 lg:max-h-none">
-              {groupPathCards.map(({ group, destination, selected, latencyLabel, latencyTone }) => (
-                <CurrentGroupPathCard
-                  key={group.id}
-                  groupName={group.name || '—'}
-                  currentLabel={selected ? t('latency.current') : t('latency.candidate')}
-                  policy={group.policy}
-                  policyLabel={t('policy')}
-                  destination={destination}
-                  latencyLabel={latencyLabel}
-                  latencyTone={latencyTone}
-                  editGroupLabel={t('groupPicker.editGroupResources')}
-                  onEditGroup={onEditGroupResources ? () => onEditGroupResources(group.id) : undefined}
-                />
-              ))}
+              {groupPathCards.map(
+                ({ group, destination, selected, latencyLabel, latencyTone, healthLabel, failed }) => (
+                  <CurrentGroupPathCard
+                    key={group.id}
+                    groupName={group.name || '—'}
+                    currentLabel={selected ? t('latency.current') : t('latency.candidate')}
+                    policy={t(`groupPolicies.${group.policy}` as 'groupPolicies.min', { defaultValue: group.policy })}
+                    healthLabel={healthLabel}
+                    failed={failed}
+                    policyLabel={t('policy')}
+                    destination={destination}
+                    latencyLabel={latencyLabel}
+                    latencyTone={latencyTone}
+                    editGroupLabel={t('groupPicker.editGroupResources')}
+                    onEditGroup={onEditGroupResources ? () => onEditGroupResources(group.id) : undefined}
+                  />
+                ),
+              )}
             </div>
           </SummaryShell>
 

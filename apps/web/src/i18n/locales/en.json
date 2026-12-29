@@ -1,4 +1,19 @@
 {
+  "tcpCheckHttpStatus": "Expected HTTP status codes",
+  "probeStatusAuto": "Automatic (2xx or path override)",
+  "probeStatusInvalid": "Enter status codes from 200 to 599 separated by commas",
+  "groupPolicies": {
+    "min_moving_avg": "Lowest moving average",
+    "min_avg10": "Lowest 10-sample average",
+    "min": "Lowest latest latency",
+    "random": "Random",
+    "fixed": "Fixed"
+  },
+  "groupCheck": {
+    "pending": "Checking TCP",
+    "down": "No TCP nodes available",
+    "ready": "TCP available {{alive}}/{{total}}"
+  },
   "reloadFeedback": {
     "ids": "Outbound IDs available {{remaining}} / {{capacity}}, retired {{retired}}, new IDs needed {{required}}.",
     "interruption": "{{reason}}. Rebinding kernel resources may interrupt existing connections. Continue reloading?",
@@ -246,7 +261,8 @@
       "lanInterface": "The LAN interface to bind. Use it if you want to proxy LAN.",
       "sniffingTimeout": "This parameter sets the wait time for the first data transmission during sniffing. It is always 0 if dial mode set to 'ip'. Increasing this value can be helpful in high-latency LAN environments.",
       "soMarkFromDae": "If not zero, traffic sent from dae will be marked (SO_MARK). It is useful to avoid traffic loop with iptables/nftables tproxy rules.",
-      "tcpCheckHttpMethod": "The HTTP request method to TCP Check HTTP Method. Use HEAD by default because some server implementations bypass accounting for this kind of traffic.",
+      "tcpCheckHttpMethod": "Use HEAD by default or GET if the target does not support HEAD.",
+      "tcpCheckHttpStatus": "Leave empty for 2xx or enter a comma-separated list. Paths ending in generate_204 or similar take precedence.",
       "tcpCheckUrl": "Both IPv4 and IPv6 are required for the host of URL if your local network supports both. First is URL, others are IP addresses if given. Considering traffic consumption, it is recommended to choose a site with anycast IP and less traffic.",
       "tlsImplementation": "Choose 'tls' to use Go's crypto/tls for standard TLS implementation, or 'utls' to use uTLS which can imitate browser's Client Hello.",
       "tproxyPort": "Transparent Proxy Port to listen on. Valid range is 0 - 65535. It is NOT a HTTP/SOCKS port, and is just used by eBPF program. In normal case, you do not need to use it.",

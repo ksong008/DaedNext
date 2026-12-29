@@ -74,7 +74,8 @@ export function normalizeConfigGlobal(global?: Partial<ConfigGlobal> | null): Co
     // A missing directive still uses the legacy health-check default.
     fallbackResolver: global?.fallbackResolver ?? '8.8.8.8:53',
     dialMode: global?.dialMode ?? '',
-    tcpCheckHttpMethod: global?.tcpCheckHttpMethod ?? '',
+    tcpCheckHttpMethod: global?.tcpCheckHttpMethod === 'GET' ? 'GET' : 'HEAD',
+    tcpCheckHttpStatus: global?.tcpCheckHttpStatus ?? '',
     disableWaitingNetwork: global?.disableWaitingNetwork ?? false,
     autoConfigKernelParameter: global?.autoConfigKernelParameter ?? false,
     sniffingTimeout: global?.sniffingTimeout ?? '',
