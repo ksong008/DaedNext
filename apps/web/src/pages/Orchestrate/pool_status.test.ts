@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { derivePoolStatus } from './pool_status'
+import { Policy } from '~/apis/types'
+import { derivePoolStatus, tcpGroupHealth } from './pool_status'
 
 describe('configuration next to runtime status', () => {
   const running = { running: true, runtimeRevision: { desiredMatchesActive: true } }
@@ -33,4 +34,18 @@ describe('configuration next to runtime status', () => {
       configStatus: 'aligned',
     })
   })
+})
+
+it('distinguishes cold start, available and exhausted TCP pools', () => {
+  const base = {
+    policy: Policy.Random,
+    runtimeTcpInitializing: true,
+    runtimeCandidateCount: 10,
+    runtimeAliveCandidateCount: 0,
+  }
+  expect(tcpGroupHealth(base)).toBe('pending')
+  expect(tcpGroupHealth({ ...base, runtimeTcpInitializing: false })).toBe('down')
+  expect(tcpGroupHealth({ ...base, runtimeAliveCandidateCount: 1 })).toBe('ready')
+  expect(tcpGroupHealth({ ...base, policy: Policy.Fixed })).toBeNull()
+  expect(tcpGroupHealth({ ...base, runtimeTcpInitializing: null })).toBeNull()
 })

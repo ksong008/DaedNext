@@ -239,10 +239,17 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     isSnippet: true,
   },
   {
+    label: 'tcp_check_http_status',
+    kind: 'property',
+    detail: 'Expected HTTP status codes',
+    documentation: 'Comma-separated codes. Defaults to 2xx. A generate_N path requires N.',
+    insertText: "tcp_check_http_status: '200,204'",
+  },
+  {
     label: 'tcp_check_http_method',
     kind: 'property',
     detail: 'TCP Check HTTP Method',
-    documentation: 'HTTP method for tcp_check_url (HEAD bypasses traffic accounting)',
+    documentation: 'HTTP method for tcp_check_url (HEAD or GET)',
     insertText: 'tcp_check_http_method: ${1|HEAD,GET|}',
     isSnippet: true,
   },

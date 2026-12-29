@@ -250,6 +250,7 @@ function formatMockGlobalConfig(global: ConfigGlobal) {
   pushDAEValue(lines, 'allow_insecure', global.allowInsecure)
   pushDAECSVValue(lines, 'tcp_check_url', global.tcpCheckUrl)
   pushDAEValue(lines, 'tcp_check_http_method', global.tcpCheckHttpMethod)
+  pushDAEValue(lines, 'tcp_check_http_status', global.tcpCheckHttpStatus)
   pushDAECSVValue(lines, 'udp_check_dns', global.udpCheckDns)
   pushDAEValue(lines, 'check_interval', global.checkInterval)
   pushDAEValue(lines, 'check_tolerance', global.checkTolerance)

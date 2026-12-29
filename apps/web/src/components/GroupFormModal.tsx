@@ -108,27 +108,27 @@ export function GroupFormModal({
   const imported = useSubscriptionsQuery(fixing).data?.subscriptions ?? []
   const policyData = [
     {
-      label: Policy.MinMovingAvg,
+      label: `${t('groupPolicies.min_moving_avg')} (${Policy.MinMovingAvg})`,
       value: Policy.MinMovingAvg,
       description: t('descriptions.group.MinMovingAvg'),
     },
     {
-      label: Policy.MinAvg10,
+      label: `${t('groupPolicies.min_avg10')} (${Policy.MinAvg10})`,
       value: Policy.MinAvg10,
       description: t('descriptions.group.MinAvg10'),
     },
     {
-      label: Policy.Min,
+      label: `${t('groupPolicies.min')} (${Policy.Min})`,
       value: Policy.Min,
       description: t('descriptions.group.Min'),
     },
     {
-      label: Policy.Random,
+      label: `${t('groupPolicies.random')} (${Policy.Random})`,
       value: Policy.Random,
       description: t('descriptions.group.Random'),
     },
     {
-      label: Policy.Fixed,
+      label: `${t('groupPolicies.fixed')} (${Policy.Fixed})`,
       value: Policy.Fixed,
       description: t('descriptions.group.Fixed'),
     },

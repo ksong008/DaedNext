@@ -79,6 +79,7 @@ export const GLOBAL_PARAMS = [
   'auto_config_firewall_rule',
   'tcp_check_url',
   'tcp_check_http_method',
+  'tcp_check_http_status',
   'udp_check_dns',
   'check_interval',
   'check_tolerance',

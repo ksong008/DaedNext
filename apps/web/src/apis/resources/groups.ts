@@ -59,6 +59,8 @@ export interface GroupSummaryAPI extends PoolState {
   runtimeSelectedLatencyMs?: number | null
   runtimeSelectionSource?: string | null
   runtimeAliveCandidateCount?: number | null
+  runtimeTcpInitializing?: boolean | null
+  runtimeCandidateCount?: number | null
   subscriptions: Array<{
     subscriptionId: number
     nameFilter?: SubscriptionNameFilter | null
@@ -77,9 +79,9 @@ export function useGroupsSummaryQuery() {
   const apiClient = useAPIClient()
   const enabled = useAuthenticatedQueryEnabled()
 
-  return useQuery({
+  return useQuery<GroupSummaryListView>({
     queryKey: webQueryKeys.group.summary(),
-    refetchInterval: 30000,
+    refetchInterval: (query) => (query.state.data?.groups.some((group) => group.runtimeTcpInitializing) ? 2000 : 30000),
     queryFn: async ({ signal }): Promise<GroupSummaryListView> => {
       const data = await apiClient.get<{ items: GroupSummaryAPI[] }>('/groups', { summary: true }, { signal })
       return {
@@ -169,6 +171,8 @@ export function adaptGroupSummary(group: GroupSummaryAPI): GroupSummaryResource 
     runtimeSelectedLatencyMs: group.runtimeSelectedLatencyMs ?? null,
     runtimeSelectionSource: group.runtimeSelectionSource ?? null,
     runtimeAliveCandidateCount: group.runtimeAliveCandidateCount ?? null,
+    runtimeTcpInitializing: group.runtimeTcpInitializing ?? null,
+    runtimeCandidateCount: group.runtimeCandidateCount ?? null,
     subscriptions: group.subscriptions.map((subscription) => ({
       nameFilter: subscription.nameFilter,
       nameFilterRegex: subscription.nameFilterRegex ?? null,

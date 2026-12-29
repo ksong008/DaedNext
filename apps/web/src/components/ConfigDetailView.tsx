@@ -158,6 +158,7 @@ export function ConfigDetailView({ config }: ConfigDetailViewProps) {
           label={t('tcpCheckHttpMethod')}
           value={<Badge variant="outline">{global.tcpCheckHttpMethod}</Badge>}
         />
+        <DetailItem label={t('tcpCheckHttpStatus')} value={global.tcpCheckHttpStatus || t('probeStatusAuto')} />
         <DetailItem label={t('tcpCheckUrl')} value={<ArrayBadges values={global.tcpCheckUrl} />} />
         <DetailItem label={t('udpCheckDns')} value={<ArrayBadges values={global.udpCheckDns} />} />
       </SectionCard>

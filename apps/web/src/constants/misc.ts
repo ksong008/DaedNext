@@ -16,15 +16,15 @@ export enum DialMode {
 }
 
 export enum TcpCheckHttpMethod {
-  CONNECT = 'CONNECT',
   HEAD = 'HEAD',
-  OPTIONS = 'OPTIONS',
-  TRACE = 'TRACE',
   GET = 'GET',
-  POST = 'POST',
-  DELETE = 'DELETE',
-  PATCH = 'PATCH',
-  PUT = 'PUT',
+}
+
+const statusPattern = /^[2-5]\d{2}$/
+export function validCheckStatus(value: string) {
+  return (
+    value.trim() === '' || (value.length <= 256 && value.split(',').every((code) => statusPattern.test(code.trim())))
+  )
 }
 
 export enum TLSImplementation {
