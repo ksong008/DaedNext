@@ -30,3 +30,6 @@ daed
 # Python build helpers
 __pycache__/
 *.pyc
+
+# Local Playwright builds and failure artifacts
+.web-quality/

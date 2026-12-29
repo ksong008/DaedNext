@@ -1,0 +1,49 @@
+import { checkWidth, expect, locales, test } from './fixtures/browser'
+
+for (const [locale, strings] of locales) {
+  const words = strings.groupPicker
+  test.describe(locale, () => {
+    test.use({ locale })
+    test('setup', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto('/#/setup')
+      await expect(page.locator('form input').first()).toBeVisible()
+      await expect(page.locator('form button').first()).toBeVisible()
+      await checkWidth(page)
+    })
+    test('overview-width-768', async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 860 })
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.goto('/#/')
+      await expect(page.getByRole('button', { name: words.editGroupResources, exact: true }).first()).toBeVisible()
+      await page.evaluate(async () => {
+        await document.fonts.ready
+      })
+      await checkWidth(page)
+    })
+    test('resize and open transfer menu', async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 860 })
+      await page.goto('/#/')
+      await expect(page.getByRole('button', { name: words.editGroupResources, exact: true }).first()).toBeVisible()
+      const transfer = page.getByRole('button', { name: strings.shell.transfer, exact: true })
+      await expect(transfer).toBeVisible()
+      await expect(transfer.getByText(strings.shell.transfer, { exact: true })).toBeVisible()
+      for (const width of [810, 775, 768, 390, 768]) {
+        await page.setViewportSize({ width, height: 860 })
+        await expect(transfer).toBeVisible()
+        await checkWidth(page)
+      }
+      await expect(transfer.getByText(strings.shell.transfer, { exact: true })).toBeHidden()
+      await page.evaluate(async () => {
+        await document.fonts.ready
+      })
+      await checkWidth(page)
+      await transfer.click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toBeHidden()
+      await page.setViewportSize({ width: 1366, height: 860 })
+      await expect(transfer.getByText(strings.shell.transfer, { exact: true })).toBeVisible()
+    })
+  })
+}
