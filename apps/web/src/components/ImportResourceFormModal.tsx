@@ -21,6 +21,7 @@ import { useSetValue } from '~/hooks/useSetValue'
 
 import { optionalDnsAddress } from '~/utils/dnsAddress'
 import { SubscriptionDnsFields } from './SubscriptionDnsFields'
+import { SubscriptionExclusions } from './SubscriptionExclusions'
 
 const schema = z.object({
   resources: z
@@ -30,6 +31,7 @@ const schema = z.object({
         tag: z.string().min(1, 'Tag is required'),
         fetchDns: optionalDnsAddress,
         nodeDns: optionalDnsAddress,
+        excludeKeywords: z.string(),
       }),
     )
     .min(1, 'At least one resource is required'),
@@ -46,7 +48,7 @@ type ImportResourceResult = Array<{
 }> | void
 
 const defaultValues: FormValues = {
-  resources: [{ link: '', tag: '', fetchDns: '', nodeDns: '' }],
+  resources: [{ link: '', tag: '', fetchDns: '', nodeDns: '', excludeKeywords: '' }],
   useProxySubscription: false,
 }
 
@@ -158,11 +160,17 @@ export function ImportResourceFormModal({
                     </div>
                   </div>
                   {showUseProxySubscription && (
-                    <SubscriptionDnsFields
-                      values={resources[i]}
-                      errors={errors.resources?.[i]}
-                      onChange={(name, value) => setValue(`resources.${i}.${name}`, value)}
-                    />
+                    <>
+                      <SubscriptionExclusions
+                        value={resources[i]?.excludeKeywords}
+                        onChange={(value) => setValue(`resources.${i}.excludeKeywords`, value)}
+                      />
+                      <SubscriptionDnsFields
+                        values={resources[i]}
+                        errors={errors.resources?.[i]}
+                        onChange={(name, value) => setValue(`resources.${i}.${name}`, value)}
+                      />
+                    </>
                   )}
                 </div>
               ))}
@@ -175,7 +183,7 @@ export function ImportResourceFormModal({
                   variant="default"
                   size="icon"
                   className="bg-green-600 hover:bg-green-700"
-                  onClick={() => append({ link: '', tag: '', fetchDns: '', nodeDns: '' })}
+                  onClick={() => append({ link: '', tag: '', fetchDns: '', nodeDns: '', excludeKeywords: '' })}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>

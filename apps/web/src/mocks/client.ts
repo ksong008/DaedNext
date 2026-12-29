@@ -494,6 +494,7 @@ function buildMockDAEBundle() {
       useProxy: subscription.useProxy,
       fetchDns: subscription.fetchDns,
       nodeDns: subscription.nodeDns,
+      excludeKeywords: subscription.excludeKeywords,
       status: subscription.status,
       info: subscription.info,
       tag: subscription.tag ?? null,
@@ -656,6 +657,7 @@ export class MockAPIClient implements APIClientInterface {
             useProxy: subscription.useProxy,
             fetchDns: subscription.fetchDns,
             nodeDns: subscription.nodeDns,
+            excludeKeywords: subscription.excludeKeywords,
             nodeCount: subscription.nodes.items.length,
             ...(toQueryArray(query?.expand).includes('nodes')
               ? {

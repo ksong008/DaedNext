@@ -36,6 +36,7 @@ export interface SubscriptionAPI {
   useProxy: boolean
   fetchDns?: string | null
   nodeDns?: string | null
+  excludeKeywords?: string | null
   nodeCount: number
 }
 
@@ -102,6 +103,7 @@ export function useSubscriptionsQuery(enabled = true) {
             useProxy: subscription.useProxy,
             fetchDns: subscription.fetchDns,
             nodeDns: subscription.nodeDns,
+            excludeKeywords: subscription.excludeKeywords,
             nodeCount: subscription.nodeCount,
             nodes: adaptNodesConnection(nodes),
           }
@@ -126,6 +128,7 @@ export function adaptSubscriptionSummary(subscription: SubscriptionAPI): Subscri
     useProxy: subscription.useProxy,
     fetchDns: subscription.fetchDns,
     nodeDns: subscription.nodeDns,
+    excludeKeywords: subscription.excludeKeywords,
     nodeCount: subscription.nodeCount,
   }
 }

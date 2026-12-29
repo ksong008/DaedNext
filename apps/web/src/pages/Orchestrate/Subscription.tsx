@@ -120,6 +120,7 @@ export function SubscriptionResource({
     useProxy: boolean
     fetchDns?: string | null
     nodeDns?: string | null
+    excludeKeywords?: string | null
   }>()
   const qrCodeModalRef = useRef<QRCodeModalRef>(null)
   const removeSubscriptionsMutation = useRemoveSubscriptionsMutation()
@@ -225,7 +226,19 @@ export function SubscriptionResource({
           >
             {sortedSubscriptions.map(
               (
-                { id: subscriptionID, tag, link, updatedAt, cronExp, cronEnable, useProxy, fetchDns, nodeDns, nodes },
+                {
+                  id: subscriptionID,
+                  tag,
+                  link,
+                  updatedAt,
+                  cronExp,
+                  cronEnable,
+                  useProxy,
+                  fetchDns,
+                  nodeDns,
+                  excludeKeywords,
+                  nodes,
+                },
                 index,
               ) => (
                 <SortableSubscriptionCard
@@ -253,6 +266,7 @@ export function SubscriptionResource({
                           variant="ghost"
                           size="xs"
                           className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+                          aria-label={t('editSubscription')}
                           onClick={() => {
                             setEditingSubscription({
                               id: subscriptionID,
@@ -263,6 +277,7 @@ export function SubscriptionResource({
                               useProxy,
                               fetchDns,
                               nodeDns,
+                              excludeKeywords,
                             })
                             openEditSubscriptionFormModal()
                           }}

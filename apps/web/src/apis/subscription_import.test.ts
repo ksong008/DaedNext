@@ -29,12 +29,12 @@ describe('subscription import admission', () => {
     vi.restoreAllMocks()
   })
 
-  it('keeps resolver overrides on their own subscription', async () => {
+  it('keeps exclusions and resolver overrides on their own subscription', async () => {
     const { importSubscriptions } = await import('./subscription_import')
     const post = vi.fn(async () => response(1))
     const client = { post } as unknown as Pick<APIClientInterface, 'post'>
     await importSubscriptions(client, [
-      { link: 'https://a.invalid/sub', fetchDns: '127.0.0.1:53' },
+      { link: 'https://a.invalid/sub', fetchDns: '127.0.0.1:53', excludeKeywords: ' US，过期 ' },
       { link: 'https://b.invalid/sub', nodeDns: '[::1]:5353' },
     ])
     expect(post).toHaveBeenNthCalledWith(1, '/subscriptions', {
@@ -43,6 +43,7 @@ describe('subscription import admission', () => {
       useProxy: false,
       link: 'https://a.invalid/sub',
       fetchDns: '127.0.0.1:53',
+      excludeKeywords: 'US，过期',
     })
     expect(post).toHaveBeenNthCalledWith(2, '/subscriptions', {
       rollbackError: false,

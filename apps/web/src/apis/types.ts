@@ -17,6 +17,7 @@ export interface ImportArgument {
   useProxy?: boolean
   fetchDns?: string | null
   nodeDns?: string | null
+  excludeKeywords?: string | null
 }
 
 export const RESIDENT_RUNTIME_PROFILES = ['auto', 'low-memory', 'balanced', 'high-performance'] as const
@@ -89,6 +90,7 @@ export interface SubscriptionResource {
   useProxy: boolean
   fetchDns?: string | null
   nodeDns?: string | null
+  excludeKeywords?: string | null
   nodeCount: number
   nodes: NodeCollection
 }
@@ -105,6 +107,7 @@ export interface SubscriptionSummaryResource {
   useProxy: boolean
   fetchDns?: string | null
   nodeDns?: string | null
+  excludeKeywords?: string | null
   nodeCount: number
 }
 
@@ -344,6 +347,7 @@ export interface DAEBundleSubscription {
   useProxy: boolean
   fetchDns?: string | null
   nodeDns?: string | null
+  excludeKeywords?: string | null
   status: string
   info: string
   tag?: string | null
