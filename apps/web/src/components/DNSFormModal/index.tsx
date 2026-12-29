@@ -2,6 +2,7 @@ import type { DNSFormValues } from './validation'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useGroupsQuery } from '~/apis'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogTitle } from '~/components/ui/dialog'
 import {
@@ -32,6 +33,16 @@ export interface DNSFormModalProps {
 
 export function DNSFormModal({ opened, onClose, title, initialValues, handleSubmit }: DNSFormModalProps) {
   const { t } = useTranslation()
+  const groups = useGroupsQuery(opened).data?.groups
+  const nodes = new Map(
+    groups?.flatMap((g) =>
+      [...g.nodes, ...g.subscriptions.flatMap((s) => s.matchedNodes)].map((n) => [n.id, n.name] as const),
+    ),
+  )
+  const refs = groups && {
+    groups: new Set(groups.map((g) => g.name)),
+    nodes: new Set(nodes.keys()),
+  }
   const [submitting, setSubmitting] = useState(false)
   const [validationErrors, setValidationErrors] = useState<DNSFormDisplayErrors>({})
   const submitInFlightRef = useRef(false)
@@ -43,7 +54,7 @@ export function DNSFormModal({ opened, onClose, title, initialValues, handleSubm
 
     const values = getValuesRef.current()
     if (!values) return
-    const errors = validateDNSFormValues(values)
+    const errors = validateDNSFormValues(values, refs ?? null)
     if (errors.name || errors.text) {
       setValidationErrors({
         name: errors.name ? t('dnsConfig.nameRequired') : undefined,
@@ -86,6 +97,18 @@ export function DNSFormModal({ opened, onClose, title, initialValues, handleSubm
         </ScrollableDialogHeader>
 
         <ScrollableDialogBody>
+          <datalist id="dns-ecs-groups">
+            {Array.from(refs?.groups ?? []).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <datalist id="dns-ecs-nodes">
+            {Array.from(nodes, ([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </datalist>
           <DNSForm
             key={`${initialValues?.name ?? 'new'}::${initialValues?.text ?? ''}`}
             initialName={initialValues?.name}

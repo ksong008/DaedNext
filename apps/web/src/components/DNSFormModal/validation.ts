@@ -1,3 +1,4 @@
+import type { ECSReferences } from './ecs'
 import type { DNSConfig } from './types'
 import { z } from 'zod'
 
@@ -43,7 +44,10 @@ export interface DNSFormValidationErrors {
     | ReturnType<typeof resolverIssue>
 }
 
-export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationErrors {
+export function validateDNSFormValues(
+  values: DNSFormValues,
+  references?: ECSReferences | null,
+): DNSFormValidationErrors {
   const errors: DNSFormValidationErrors = {}
   if (!values.name.trim()) {
     errors.name = 'required'
@@ -58,8 +62,8 @@ export function validateDNSFormValues(values: DNSFormValues): DNSFormValidationE
       errors.text = 'bootstrapInvalid'
     } else if (!config.bootstrap && bootstrapRequired(config)) {
       errors.text = 'bootstrapRequired'
-    } else if (ecsIssue(config)) {
-      errors.text = ecsIssue(config)
+    } else if (ecsIssue(config, references)) {
+      errors.text = ecsIssue(config, references)
     } else {
       for (const group of config.resolvers) {
         const issue = resolverIssue(config, group)
