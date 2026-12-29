@@ -1,9 +1,24 @@
+import dashboard from '../apps/web/package.json' with { type: 'json' }
 import { checkWidth, expect, locales, test } from './fixtures/browser'
 
 for (const [locale, strings] of locales) {
   const words = strings.groupPicker
   test.describe(locale, () => {
     test.use({ locale })
+    test('dashboard version matches the package on setup and in the sidebar', async ({ page }) => {
+      const version = `v${dashboard.version}`
+      await page.setViewportSize({ width: 1366, height: 860 })
+      await page.goto('/#/setup')
+      await expect(page.getByText(`DAE / NEXT · ${version}`, { exact: true })).toBeVisible()
+      await page.goto('/#/')
+      const value = page
+        .locator('dt')
+        .filter({ hasText: /^DaedNext$/ })
+        .locator('+ dd')
+      await expect(value).toBeVisible()
+      await expect(value).toHaveText(version)
+      await expect(value).toHaveAttribute('title', version)
+    })
     test('setup', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto('/#/setup')
