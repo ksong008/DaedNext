@@ -4,13 +4,7 @@ import type { GroupPickerItem } from '~/components/GroupResourcePickerModal'
 import { ListPlus, Network } from 'lucide-react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  useGroupAddNodesMutation,
-  useGroupAddSubscriptionsMutation,
-  useGroupDelNodesMutation,
-  useGroupDelSubscriptionsMutation,
-  useGroupReplaceNodesMutation,
-} from '~/apis'
+import { useGroupAddNodesMutation, useGroupDelNodesMutation, useGroupReplaceNodesMutation } from '~/apis'
 import { Policy } from '~/apis/types'
 import { GroupAddNodesModal, GroupAddSubscriptionsModal } from '~/components/GroupResourcePickerModal'
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
@@ -54,9 +48,7 @@ export function GroupResourceEditor({
 }: GroupResourceEditorProps) {
   const { t } = useTranslation()
   const groupAddNodesMutation = useGroupAddNodesMutation()
-  const groupAddSubscriptionsMutation = useGroupAddSubscriptionsMutation()
   const groupDelNodesMutation = useGroupDelNodesMutation()
-  const groupDelSubscriptionsMutation = useGroupDelSubscriptionsMutation()
   const groupReplaceNodesMutation = useGroupReplaceNodesMutation()
   const summaryEditingGroup = useMemo(
     () => sortedGroups.find((group) => group.id === summaryEditingGroupId) ?? null,
@@ -160,20 +152,13 @@ export function GroupResourceEditor({
         title,
         description,
         meta: `${subscription.nodes.items.length} ${t('node')}`,
+        protocols: [...new Set(subscription.nodes.items.map((n) => n.protocol.toLowerCase()))],
         keywords: [subscription.tag, subscription.link, subscription.status, subscription.info].filter(
           Boolean,
         ) as string[],
       }
     })
   }, [sortedSubscriptions, summaryGroupEditMode, t])
-
-  const summarySelectedSubscriptionItemIds = useMemo(
-    () =>
-      summaryGroupEditMode === 'subscriptions'
-        ? (summaryEditingGroup?.subscriptions.map((binding) => binding.subscription.id) ?? [])
-        : [],
-    [summaryEditingGroup, summaryGroupEditMode],
-  )
 
   return (
     <>
@@ -202,26 +187,28 @@ export function GroupResourceEditor({
               </span>
             </button>
 
-            <button
-              type="button"
-              className="flex min-h-20 w-full items-center gap-3 rounded-xl border border-border bg-accent/40 px-4 py-3 text-left transition-colors hover:border-primary/30 hover:bg-accent/55 focus-visible:border-primary/40 focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
-              disabled={!summaryEditingGroupAvailable}
-              onClick={() => setSummaryGroupEditMode('subscriptions')}
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
-                <Network className="h-4.5 w-4.5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-foreground">
-                  {t('groupPicker.editSubscriptionPicker')}
+            {(summaryEditingGroup ?? summaryEditingGroupSummary)?.policy !== Policy.Fixed && (
+              <button
+                type="button"
+                className="flex min-h-20 w-full items-center gap-3 rounded-xl border border-border bg-accent/40 px-4 py-3 text-left transition-colors hover:border-primary/30 hover:bg-accent/55 focus-visible:border-primary/40 focus-visible:ring-ring/50 focus-visible:ring-[3px] focus-visible:outline-none"
+                disabled={!summaryEditingGroupAvailable}
+                onClick={() => setSummaryGroupEditMode('subscriptions')}
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+                  <Network className="h-4.5 w-4.5" />
                 </span>
-                <span className="mt-1 block truncate text-xs text-muted-foreground">
-                  {t('groupPicker.subscriptionGroupsCount', {
-                    count: summaryEditingGroupSubscriptionCount,
-                  })}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {t('groupPicker.editSubscriptionPicker')}
+                  </span>
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">
+                    {t('groupPicker.subscriptionGroupsCount', {
+                      count: summaryEditingGroupSubscriptionCount,
+                    })}
+                  </span>
                 </span>
-              </span>
-            </button>
+              </button>
+            )}
           </ScrollableDialogBody>
         </ScrollableDialogContent>
       </Dialog>
@@ -234,7 +221,7 @@ export function GroupResourceEditor({
         submitLabel={t('groupPicker.saveNodeSelection')}
         items={summaryEditableNodeItems}
         initialSelectedIds={summarySelectedNodeItemIds}
-        allowEmptySubmit
+        allowEmptySubmit={summaryEditingGroup?.policy !== Policy.Fixed}
         loading={
           groupAddNodesMutation.isPending || groupDelNodesMutation.isPending || groupReplaceNodesMutation.isPending
         }
@@ -273,6 +260,7 @@ export function GroupResourceEditor({
               id: summaryEditingGroupId,
               nodeIDs,
               expectedVersion: summaryEditingGroup.version,
+              expectedInputVersion: summaryEditingGroup.inputVersion,
             })
           } else {
             await Promise.all([deleteNodes(), addNodes()])
@@ -287,40 +275,8 @@ export function GroupResourceEditor({
         title={t('groupPicker.editSubscriptionsTitle', { name: summaryEditingGroupName })}
         submitLabel={t('groupPicker.saveSubscriptionSelection')}
         items={summaryEditableSubscriptionItems}
-        initialSelectedIds={summarySelectedSubscriptionItemIds}
-        allowEmptySubmit
-        loading={groupAddSubscriptionsMutation.isPending || groupDelSubscriptionsMutation.isPending}
+        group={summaryEditingGroup ?? summaryEditingGroupSummary}
         resetKey={summaryEditingGroupId || ''}
-        onSubmit={async ({ ids: subscriptionIDs, nameFilterRegex }) => {
-          if (!summaryEditingGroupId || !summaryEditingGroup) return
-
-          const selectedSubscriptionIds = new Set(subscriptionIDs)
-          const existingSubscriptionIds = new Set(
-            summaryEditingGroup.subscriptions.map((binding) => binding.subscription.id),
-          )
-          const subscriptionIDsToAdd = subscriptionIDs.filter(
-            (subscriptionID) => !existingSubscriptionIds.has(subscriptionID),
-          )
-          const subscriptionIDsToDelete = summaryEditingGroup.subscriptions
-            .filter((binding) => !selectedSubscriptionIds.has(binding.subscription.id))
-            .map((binding) => binding.subscription.id)
-
-          await Promise.all([
-            subscriptionIDsToAdd.length
-              ? groupAddSubscriptionsMutation.mutateAsync({
-                  id: summaryEditingGroupId,
-                  subscriptionIDs: subscriptionIDsToAdd,
-                  nameFilterRegex,
-                })
-              : Promise.resolve(),
-            subscriptionIDsToDelete.length
-              ? groupDelSubscriptionsMutation.mutateAsync({
-                  id: summaryEditingGroupId,
-                  subscriptionIDs: subscriptionIDsToDelete,
-                })
-              : Promise.resolve(),
-          ])
-        }}
       />
     </>
   )

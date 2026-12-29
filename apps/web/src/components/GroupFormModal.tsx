@@ -4,7 +4,13 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
-import { useCreateGroupMutation, useGroupSetPolicyMutation } from '~/apis'
+import {
+  useCreateGroupMutation,
+  useGroupSetPolicyMutation,
+  useGroupsQuery,
+  useNodesQuery,
+  useSubscriptionsQuery,
+} from '~/apis'
 import { Policy } from '~/apis/types'
 import { FormActions } from '~/components/FormActions'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
@@ -15,6 +21,8 @@ import { useSetValue } from '~/hooks/useSetValue'
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   policy: z.nativeEnum(Policy),
+  followSubscriptionUpdates: z.boolean().optional(),
+  version: z.number().optional(),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -22,6 +30,7 @@ type FormValues = z.infer<typeof schema>
 const defaultValues: FormValues = {
   name: '',
   policy: DEFAULT_GROUP_POLICY,
+  followSubscriptionUpdates: true,
 }
 
 export interface GroupFormModalRef {
@@ -43,6 +52,7 @@ export function GroupFormModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const [pin, setPin] = useState('')
   const [editingID, setEditingID] = useState<string>()
   const [origins, setOrigins] = useState<FormValues>()
 
@@ -77,6 +87,7 @@ export function GroupFormModal({
     resetForm()
     setEditingID(undefined)
     setOrigins(undefined)
+    setPin('')
   }, [onClose, resetForm])
 
   useImperativeHandle(ref, () => ({
@@ -91,6 +102,10 @@ export function GroupFormModal({
   const createGroupMutation = useCreateGroupMutation()
   const groupSetPolicyMutation = useGroupSetPolicyMutation()
 
+  const fixing = opened && !!editingID && formValues.policy === Policy.Fixed && origins?.policy !== Policy.Fixed
+  const group = useGroupsQuery(fixing).data?.groups.find((g) => g.id === editingID)
+  const direct = useNodesQuery(fixing).data?.nodes.items ?? []
+  const imported = useSubscriptionsQuery(fixing).data?.subscriptions ?? []
   const policyData = [
     {
       label: Policy.MinMovingAvg,
@@ -122,16 +137,24 @@ export function GroupFormModal({
   const onSubmit = async (data: FormValues) => {
     const policyParams = data.policy === Policy.Fixed ? [{ key: '', val: '0' }] : []
 
+    const followSubscriptionUpdates = data.policy === Policy.Fixed ? !!data.followSubscriptionUpdates : undefined
+    if (fixing && (!pin || !group)) return
     if (editingID) {
       await groupSetPolicyMutation.mutateAsync({
         id: editingID,
+        expectedVersion: origins?.version,
+        ...(fixing
+          ? { fixedNodeId: Number(pin), expectedVersion: group?.version, expectedInputVersion: group?.inputVersion }
+          : {}),
         policy: data.policy,
+        followSubscriptionUpdates,
         policyParams,
       })
     } else {
       await createGroupMutation.mutateAsync({
         name: data.name,
         policy: data.policy,
+        followSubscriptionUpdates,
         policyParams,
       })
     }
@@ -163,6 +186,48 @@ export function GroupFormModal({
               onChange={(value) => setValue('policy', value as Policy)}
             />
 
+            {formValues.policy === Policy.Fixed && (
+              <label className="block rounded-lg border p-3">
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={!!formValues.followSubscriptionUpdates}
+                    onChange={(e) => setValue('followSubscriptionUpdates', e.target.checked)}
+                  />
+                  {t('groupPicker.followUpdates')}
+                </span>
+                <span className="mt-2 block text-xs text-muted-foreground">
+                  {t(formValues.followSubscriptionUpdates ? 'groupPicker.followHint' : 'groupPicker.strictHint')}
+                </span>
+              </label>
+            )}
+            {fixing && (
+              <label className="block text-sm">
+                {t('groupPicker.switchFixed')}
+                <select
+                  required
+                  className="mt-2 w-full rounded-md border bg-background p-2"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                >
+                  <option value="">{t('groupPicker.chooseNode')}</option>
+                  {direct.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.name} · {n.protocol} · #{n.id}
+                    </option>
+                  ))}
+                  {imported.map((s) => (
+                    <optgroup key={s.id} label={s.tag || s.id}>
+                      {s.nodes.items.map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {n.name} · {n.protocol} · #{n.id}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+            )}
             <FormActions
               reset={() => {
                 if (editingID && origins) {

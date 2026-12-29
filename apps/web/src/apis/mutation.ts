@@ -54,6 +54,7 @@ export {
   useGroupDelSubscriptionsMutation,
   useImportSubscriptionsMutation,
   useRemoveSubscriptionsMutation,
+  useReplaceGroupSubscriptionsMutation,
   useUpdateSubscriptionMutation,
   useUpdateSubscriptionsMutation,
 } from './resources/subscriptions'

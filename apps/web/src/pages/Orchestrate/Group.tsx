@@ -18,9 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useGroupAddNodesMutation,
-  useGroupAddSubscriptionsMutation,
   useGroupDelNodesMutation,
-  useGroupDelSubscriptionsMutation,
   useGroupReplaceNodesMutation,
   useGroupsQuery,
   useNodesQuery,
@@ -77,9 +75,8 @@ export function GroupResource({
   const removeGroupMutation = useRemoveGroupMutation()
   const renameGroupMutation = useRenameGroupMutation()
   const groupAddNodesMutation = useGroupAddNodesMutation()
-  const groupAddSubscriptionsMutation = useGroupAddSubscriptionsMutation()
   const groupDelNodesMutation = useGroupDelNodesMutation()
-  const groupDelSubscriptionsMutation = useGroupDelSubscriptionsMutation()
+  const [removeId, setRemoveId] = useState<string>()
   const groupReplaceNodesMutation = useGroupReplaceNodesMutation()
   const updateGroupFormModalRef = useRef<GroupFormModalRef>(null)
   const { data: subscriptionsQuery } = useSubscriptionsQuery()
@@ -218,26 +215,21 @@ export function GroupResource({
   const addableSubscriptionItems = useMemo<GroupPickerItem[]>(() => {
     if (!addingSubscriptionsGroup) return []
 
-    const existingSubscriptionIds = new Set(
-      addingSubscriptionsGroup.subscriptions.map((subscriptionBinding) => subscriptionBinding.subscription.id),
-    )
+    return subscriptions.map((subscription) => {
+      const title = subscription.tag || subscription.link
+      const description = subscription.tag && subscription.tag !== subscription.link ? subscription.link : undefined
 
-    return subscriptions
-      .filter((subscription) => !existingSubscriptionIds.has(subscription.id))
-      .map((subscription) => {
-        const title = subscription.tag || subscription.link
-        const description = subscription.tag && subscription.tag !== subscription.link ? subscription.link : undefined
-
-        return {
-          id: subscription.id,
-          title,
-          description,
-          meta: `${subscription.nodes.items.length} ${t('node')}`,
-          keywords: [subscription.tag, subscription.link, subscription.status, subscription.info].filter(
-            Boolean,
-          ) as string[],
-        }
-      })
+      return {
+        id: subscription.id,
+        title,
+        description,
+        meta: `${subscription.nodes.items.length} ${t('node')}`,
+        protocols: [...new Set(subscription.nodes.items.map((n) => n.protocol.toLowerCase()))],
+        keywords: [subscription.tag, subscription.link, subscription.status, subscription.info].filter(
+          Boolean,
+        ) as string[],
+      }
+    })
   }, [addingSubscriptionsGroup, subscriptions, t])
 
   const sortedGroupIds = useMemo(() => {
@@ -255,6 +247,8 @@ export function GroupResource({
     name,
     policy,
     groupNodes,
+    followSubscriptionUpdates,
+    version,
     groupSubscriptions,
     dragHandleProps,
     snapshot,
@@ -262,6 +256,8 @@ export function GroupResource({
     groupId: string
     name: string
     policy: Policy
+    followSubscriptionUpdates?: boolean
+    version: number
     groupNodes: GroupResourceView['nodes']
     groupSubscriptions: GroupSubscriptionResource[]
     dragHandleProps?: DraggableProvidedDragHandleProps | null
@@ -275,6 +271,8 @@ export function GroupResource({
           <>
             <span className="rounded bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/80">
               {policy}
+              {policy === Policy.Fixed &&
+                (followSubscriptionUpdates ? t('groupPicker.followBadge') : t('groupPicker.strictBadge'))}
             </span>
           </>
         }
@@ -288,12 +286,15 @@ export function GroupResource({
             <Button
               variant="ghost"
               size="xs"
+              aria-label={t('actions.settings')}
               onClick={() => {
                 updateGroupFormModalRef.current?.setEditingID(groupId)
 
                 updateGroupFormModalRef.current?.initOrigins({
                   name,
                   policy,
+                  version,
+                  followSubscriptionUpdates: policy === Policy.Fixed ? !!followSubscriptionUpdates : true,
                 })
 
                 openUpdateGroupFormModal()
@@ -305,6 +306,7 @@ export function GroupResource({
         }
       >
         <SortableGroupContent
+          fixed={policy === Policy.Fixed}
           groupId={groupId}
           nodes={groupNodes}
           subscriptions={groupSubscriptions}
@@ -313,22 +315,23 @@ export function GroupResource({
           collapsed={!expandedGroupIds.has(groupId)}
           onExpand={() => setGroupExpanded(groupId, true)}
           onDelNode={(nodeId) =>
-            groupDelNodesMutation.mutate({
-              id: groupId,
-              nodeIDs: [nodeId],
-            })
+            policy === Policy.Fixed
+              ? setAddingNodesGroupId(groupId)
+              : groupDelNodesMutation.mutate({
+                  id: groupId,
+                  nodeIDs: [nodeId],
+                })
           }
-          onDelSubscription={(subscriptionId) =>
-            groupDelSubscriptionsMutation.mutate({
-              id: groupId,
-              subscriptionIDs: [subscriptionId],
-            })
-          }
+          onDelSubscription={(subscriptionId) => {
+            setRemoveId(subscriptionId)
+            setAddingSubscriptionsGroupId(groupId)
+          }}
           onOpenAddNodes={() => {
             setGroupExpanded(groupId, true)
             setAddingNodesGroupId(groupId)
           }}
           onOpenAddSubscriptions={() => {
+            setRemoveId(undefined)
             setGroupExpanded(groupId, true)
             setAddingSubscriptionsGroupId(groupId)
           }}
@@ -353,7 +356,18 @@ export function GroupResource({
             className="flex max-h-[min(760px,calc(100vh-16rem))] flex-col gap-3 overflow-y-auto overscroll-contain pr-1"
           >
             {sortedGroups.map(
-              ({ id: groupId, name, policy, nodes: groupNodes, subscriptions: groupSubscriptions }, index) => (
+              (
+                {
+                  id: groupId,
+                  name,
+                  policy,
+                  version,
+                  followSubscriptionUpdates,
+                  nodes: groupNodes,
+                  subscriptions: groupSubscriptions,
+                },
+                index,
+              ) => (
                 <Draggable key={groupId} draggableId={`group-${groupId}`} index={index}>
                   {(draggableProvided, snapshot) => (
                     <div
@@ -366,6 +380,8 @@ export function GroupResource({
                         name,
                         policy,
                         groupNodes,
+                        version,
+                        followSubscriptionUpdates,
                         groupSubscriptions,
                         dragHandleProps: draggableProvided.dragHandleProps,
                         snapshot,
@@ -405,6 +421,7 @@ export function GroupResource({
               id: addingNodesGroupId,
               nodeIDs,
               expectedVersion: addingNodesGroup.version,
+              expectedInputVersion: addingNodesGroup.inputVersion,
             })
             return
           }
@@ -418,20 +435,14 @@ export function GroupResource({
 
       <GroupAddSubscriptionsModal
         opened={!!addingSubscriptionsGroupId}
+        removeId={removeId}
         onClose={() => setAddingSubscriptionsGroupId(null)}
         groupName={addingSubscriptionsGroup?.name || t('group')}
         items={addableSubscriptionItems}
-        loading={groupAddSubscriptionsMutation.isPending}
+        group={addingSubscriptionsGroup}
         resetKey={addingSubscriptionsGroupId || ''}
-        onSubmit={async ({ ids: subscriptionIDs, nameFilterRegex }) => {
-          if (!addingSubscriptionsGroupId) return
-
-          await groupAddSubscriptionsMutation.mutateAsync({
-            id: addingSubscriptionsGroupId,
-            subscriptionIDs,
-            nameFilterRegex,
-          })
-        }}
+        title={t('groupPicker.editSubscriptionsTitle', { name: addingSubscriptionsGroup?.name ?? '' })}
+        submitLabel={t('groupPicker.saveSubscriptionSelection')}
       />
     </Section>
   )

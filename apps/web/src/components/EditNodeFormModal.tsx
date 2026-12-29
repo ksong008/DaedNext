@@ -11,8 +11,9 @@ import type { TrojanFormValues } from './ConfigureNodeFormModal/TrojanForm.tsx'
 import type { TuicFormValues } from './ConfigureNodeFormModal/TuicForm.tsx'
 import type { V2rayFormValues } from './ConfigureNodeFormModal/V2rayForm.tsx'
 import { parseNodeUrl } from '@daeuniverse/dae-node-parser'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { APIResponseError } from '../apis/client'
 import { useTagNodeMutation, useUpdateNodeMutation } from '../apis/index.ts'
 import { useNodeCapabilities } from '../apis/resources/nodes'
 import { AnyTLSForm } from './ConfigureNodeFormModal/AnyTLSForm.tsx'
@@ -28,7 +29,8 @@ import { SSRForm } from './ConfigureNodeFormModal/SSRForm.tsx'
 import { TrojanForm } from './ConfigureNodeFormModal/TrojanForm.tsx'
 import { TuicForm } from './ConfigureNodeFormModal/TuicForm.tsx'
 import { V2rayForm } from './ConfigureNodeFormModal/V2rayForm.tsx'
-import { Dialog, DialogTitle } from './ui/dialog.tsx'
+import { Button } from './ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from './ui/dialog.tsx'
 import { Input } from './ui/input.tsx'
 import {
   ScrollableDialogBody,
@@ -82,14 +84,21 @@ function parseNode(link: string | undefined): { nodeType: NodeType; initialValue
   }
 }
 
-export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalProps) {
+export function EditNodeFormModal(props: EditNodeFormModalProps) {
+  if (!props.opened || !props.node) return null
+  // Discard the pending edit and its confirmation when closing or changing nodes.
+  return <NodeEditor key={props.node.id} {...props} />
+}
+
+function NodeEditor({ opened, onClose, node }: EditNodeFormModalProps) {
   const { t } = useTranslation()
   const { inspect, describe } = useNodeCapabilities()
   const [diagnosis, setDiagnosis] = useState('')
+  const [pendingPin, setPendingPin] = useState<{ nodeId: string; link: string; confirmation: string; names: string }>()
   const updateNodeMutation = useUpdateNodeMutation()
   const tagNodeMutation = useTagNodeMutation()
   const [actionsPortal, setActionsPortal] = useState<HTMLDivElement | null>(null)
-  const [currentTag, setCurrentTag] = useState('')
+  const [currentTag, setCurrentTag] = useState(node?.tag ?? '')
 
   // Parse the node link to detect protocol and get initial values
   const { nodeType, initialValues } = useMemo(() => parseNode(node?.link), [node?.link])
@@ -106,27 +115,31 @@ export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalPr
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
+      setPendingPin(undefined)
       setCurrentTag('')
       setManualTab(null)
       onClose()
     }
   }
 
-  useEffect(() => {
-    if (!opened || !node) return
-
-    // Reset modal-local editing state whenever a different node enters the dialog.
-    setDiagnosis('')
-    setCurrentTag(node.tag || '')
-    setManualTab(null)
-  }, [opened, node?.id, node?.tag])
-
-  const onLinkGeneration = async (link: string) => {
+  const submitLink = async (link: string, fixedConfirmation?: string) => {
     if (node) {
-      await updateNodeMutation.mutateAsync({
-        id: node.id,
-        newLink: link,
-      })
+      try {
+        await updateNodeMutation.mutateAsync({ id: node.id, newLink: link, fixedConfirmation })
+      } catch (error) {
+        if (error instanceof APIResponseError && error.pinEdit) {
+          setPendingPin({
+            nodeId: node.id,
+            link,
+            confirmation: error.pinEdit.confirmation,
+            names: error.pinEdit.groups.map((g) => g.name).join('、'),
+          })
+        } else {
+          setPendingPin(undefined)
+        }
+        return
+      }
+      setPendingPin(undefined)
 
       // Update tag if it changed
       if (currentTag !== node.tag) {
@@ -142,6 +155,7 @@ export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalPr
     }
   }
 
+  const onLinkGeneration = (link: string) => submitLink(link)
   if (!node) return null
 
   return (
@@ -294,6 +308,28 @@ export function EditNodeFormModal({ opened, onClose, node }: EditNodeFormModalPr
           </ScrollableDialogFooter>
         </div>
       </ScrollableDialogContent>
+      <Dialog
+        open={opened && pendingPin?.nodeId === node.id}
+        onOpenChange={(open) => {
+          if (!open) setPendingPin(undefined)
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>{t('groupPicker.pinEditTitle')}</DialogTitle>
+          <p>{t('groupPicker.pinEditHint', { names: pendingPin?.names })}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingPin(undefined)}>
+              {t('confirmModal.cancel')}
+            </Button>
+            <Button
+              disabled={updateNodeMutation.isPending}
+              onClick={() => pendingPin && submitLink(pendingPin.link, pendingPin.confirmation)}
+            >
+              {t('confirmModal.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   )
 }
