@@ -9,6 +9,7 @@ import { useSetValue } from '~/hooks/useSetValue'
 import { optionalDnsAddress } from '~/utils/dnsAddress'
 import { FormActions } from './FormActions.tsx'
 import { SubscriptionDnsFields } from './SubscriptionDnsFields'
+import { SubscriptionExclusions } from './SubscriptionExclusions'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog.tsx'
 import { Input } from './ui/input.tsx'
 
@@ -20,6 +21,7 @@ const schema = z.object({
   tag: z.string().min(1, 'Tag is required'),
   fetchDns: optionalDnsAddress,
   nodeDns: optionalDnsAddress,
+  excludeKeywords: z.string(),
   cronExp: z.string().min(1, 'Cron expression is required'),
   cronEnable: z.boolean(),
   useProxy: z.boolean(),
@@ -39,6 +41,7 @@ export interface EditSubscriptionFormModalProps {
     useProxy: boolean
     fetchDns?: string | null
     nodeDns?: string | null
+    excludeKeywords?: string | null
   }
   onSubmit: (values: FormValues & { id: string }) => Promise<void>
 }
@@ -53,6 +56,7 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
       tag: '',
       fetchDns: '',
       nodeDns: '',
+      excludeKeywords: '',
       cronExp: '10 */6 * * *',
       cronEnable: true,
       useProxy: false,
@@ -82,6 +86,7 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
         useProxy: subscription.useProxy,
         fetchDns: subscription.fetchDns ?? '',
         nodeDns: subscription.nodeDns ?? '',
+        excludeKeywords: subscription.excludeKeywords ?? '',
       })
     }
   }, [opened, subscription, reset])
@@ -95,6 +100,7 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
           tag: '',
           fetchDns: '',
           nodeDns: '',
+          excludeKeywords: '',
           cronExp: '10 */6 * * *',
           cronEnable: true,
           useProxy: false,
@@ -132,6 +138,10 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
             onChange={(e) => setValue('tag', e.target.value)}
             error={errors.tag?.message}
           />
+          <SubscriptionExclusions
+            value={formValues.excludeKeywords}
+            onChange={(value) => setValue('excludeKeywords', value)}
+          />
           <SubscriptionDnsFields values={formValues} errors={errors} onChange={setValue} />
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -168,6 +178,7 @@ export function EditSubscriptionFormModal({ opened, onClose, subscription, onSub
                 tag: '',
                 fetchDns: '',
                 nodeDns: '',
+                excludeKeywords: '',
                 cronExp: '10 */6 * * *',
                 cronEnable: true,
                 useProxy: false,

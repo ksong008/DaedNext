@@ -37,6 +37,7 @@ describe('atomic resource updates', () => {
         useProxy: true,
         fetchDns: '',
         nodeDns: '192.0.2.1:53',
+        excludeKeywords: '',
       },
     )
 
@@ -49,6 +50,7 @@ describe('atomic resource updates', () => {
       useProxy: true,
       fetchDns: '',
       nodeDns: '192.0.2.1:53',
+      excludeKeywords: '',
     })
   })
 })

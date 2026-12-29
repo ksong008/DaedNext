@@ -954,6 +954,9 @@
   "subscriptionNodeWindow": {
     "showMore": "再显示 {{count}} 个节点 · {{visible}}/{{total}}"
   },
+  "excludeKeywords": "排除关键词",
+  "excludeKeywordsHint": "用逗号分隔，不区分大小写。导入或更新时，名称包含任一关键词的节点将被排除。",
+  "excludeKeywordsExample": "例如：剩余流量，到期，VIP",
   "fetchDns": "订阅下载 DNS",
   "nodeDns": "节点 DNS",
   "subscriptionDnsInvalid": "填写 IP 和端口或有效的 DNS 上游地址",

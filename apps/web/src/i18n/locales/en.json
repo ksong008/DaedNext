@@ -954,6 +954,9 @@
   "subscriptionNodeWindow": {
     "showMore": "Show {{count}} more nodes · {{visible}}/{{total}}"
   },
+  "excludeKeywords": "Exclude keywords",
+  "excludeKeywordsHint": "Separate keywords with commas. Import and refresh skip nodes whose names contain any keyword, ignoring case.",
+  "excludeKeywordsExample": "e.g. data left, expires, VIP",
   "fetchDns": "Download DNS",
   "nodeDns": "Node DNS",
   "subscriptionDnsInvalid": "Enter an IP and port or a valid DNS upstream URL",

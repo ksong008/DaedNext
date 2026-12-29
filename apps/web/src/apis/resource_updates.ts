@@ -13,6 +13,7 @@ export interface SubscriptionResourceUpdate {
   useProxy: boolean
   fetchDns?: string | null
   nodeDns?: string | null
+  excludeKeywords?: string | null
 }
 
 interface ProfileUpdateClient {
