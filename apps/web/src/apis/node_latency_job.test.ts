@@ -55,11 +55,11 @@ function queryClient() {
 
 describe('node latency job cache lifecycle', () => {
   it('uses one centralized active-state contract for polling', () => {
-    for (const status of ['queued', 'running', 'cancelling']) {
+    for (const status of ['queued', 'running', 'cancelling', 'finalizing']) {
       expect(isNodeLatencyJobActive(job(status))).toBe(true)
       expect(nodeLatencyJobRefetchInterval(job(status), 500)).toBe(500)
     }
-    for (const status of ['finished', 'failed', 'cancelled']) {
+    for (const status of ['completed', 'failed', 'cancelled']) {
       expect(isNodeLatencyJobActive(job(status))).toBe(false)
       expect(nodeLatencyJobRefetchInterval(job(status), 500)).toBe(false)
     }
@@ -188,4 +188,25 @@ describe('node latency job cache lifecycle', () => {
     unsubscribe()
     client.clear()
   })
+})
+
+it('retains finalizing and terminal snapshots when a delayed poll finishes', () => {
+  const client = queryClient()
+  setCachedNodeLatencyJob(client, { ...job('finalizing'), revision: 3 })
+  setCachedNodeLatencyJob(client, { ...job('running'), revision: 2 })
+  expect(client.getQueryData<NodeLatencyJobView>(webQueryKeys.node.latencyJob())?.job?.status).toBe('finalizing')
+  setCachedNodeLatencyJob(client, { ...job('cancelled'), revision: 4 })
+  setCachedNodeLatencyJob(client, { ...job('cancelling'), revision: 3 })
+  expect(client.getQueryData<NodeLatencyJobView>(webQueryKeys.node.latencyJob())?.job?.status).toBe('cancelled')
+})
+
+it('locks a terminal snapshot including restart recovery and rejects older job ids', () => {
+  const client = queryClient()
+  const get = () => client.getQueryData<NodeLatencyJobView>(webQueryKeys.node.latencyJob())?.job
+  setCachedNodeLatencyJob(client, { ...job('running'), snapshotSeq: 10, revision: 92 })
+  setCachedNodeLatencyJob(client, { ...job('failed'), snapshotSeq: 1, revision: 1, recovered: true })
+  setCachedNodeLatencyJob(client, { ...job('running'), snapshotSeq: 12, revision: 100 })
+  setCachedNodeLatencyJob(client, { ...job('completed', { id: '6' }), snapshotSeq: 20 })
+  expect(get()?.status).toBe('failed')
+  client.clear()
 })

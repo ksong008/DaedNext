@@ -11,7 +11,9 @@ export interface EventStreamMessage {
 }
 
 export interface SubscribeEventStreamOptions {
-  url: string
+  url: string | (() => string)
+  beforeConnect?: (signal: AbortSignal) => Promise<boolean>
+  completeFramesOnly?: boolean
   token: string
   onMessage: (message: EventStreamMessage) => void
   onError?: () => void
@@ -44,6 +46,8 @@ export function subscribeEventStream(options: SubscribeEventStreamOptions): Even
     while (!controller.signal.aborted) {
       connection = new AbortController()
       try {
+        if (options.beforeConnect && !(await options.beforeConnect(connection.signal))) break
+        if (controller.signal.aborted) break
         await readEventStream(
           {
             ...options,
@@ -78,7 +82,7 @@ export function subscribeEventStream(options: SubscribeEventStreamOptions): Even
 }
 
 async function readEventStream(options: SubscribeEventStreamOptions, signal: AbortSignal) {
-  const response = await fetch(options.url, {
+  const response = await fetch(typeof options.url === 'function' ? options.url() : options.url, {
     headers: {
       accept: 'text/event-stream',
       authorization: `Bearer ${options.token}`,
@@ -116,7 +120,7 @@ async function readEventStream(options: SubscribeEventStreamOptions, signal: Abo
     if (buffer) {
       state.line(buffer.replace(TRAILING_CARRIAGE_RETURN_RE, ''))
     }
-    state.flush()
+    if (!options.completeFramesOnly) state.flush()
     completed = true
   } finally {
     signal.removeEventListener('abort', cancelReader)

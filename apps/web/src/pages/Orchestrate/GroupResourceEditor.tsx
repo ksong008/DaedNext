@@ -14,7 +14,7 @@ import {
   ScrollableDialogContent,
   ScrollableDialogHeader,
 } from '~/components/ui/scrollable-dialog'
-import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
+import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 
 export type SummaryGroupEditMode = 'actions' | 'nodes' | 'subscriptions'
 
@@ -104,10 +104,8 @@ export function GroupResourceEditor({
       const title = node.tag || node.name || node.address || node.id
       const description = [node.name && node.name !== title ? node.name : '', node.address].filter(Boolean).join(' · ')
       const latencyResult = nodeLatencies[node.id]
-      const latency = formatNodeLatencyCardLabel(latencyResult, t('latency.unavailable'))
-      const latencyCardTone = getNodeLatencyCardTone(latencyResult)
-      const latencyTone: GroupPickerItem['latencyTone'] =
-        latencyCardTone === 'success' ? 'primary' : latencyCardTone === 'failure' ? 'destructive' : 'default'
+      const latency = cardLatency(latencyResult, t)
+      const latencyTone = getNodeLatencyCardTone(latencyResult)
 
       return {
         id: node.id,

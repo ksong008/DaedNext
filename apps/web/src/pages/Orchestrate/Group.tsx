@@ -13,7 +13,7 @@ import type { DraggingResource } from '~/constants'
 import { Draggable, Droppable } from '@hello-pangea/dnd'
 import { useStore } from '@nanostores/react'
 
-import { Settings2, Table2 } from 'lucide-react'
+import { Gauge, Settings2, Table2 } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -40,7 +40,7 @@ import { useDisclosure } from '~/hooks'
 import { cn } from '~/lib/utils'
 import { appStateAtom, defaultResourcesAtom } from '~/store'
 import { getInstantDropStyle } from '~/utils'
-import { formatNodeLatencyCardLabel, getNodeLatencyCardTone } from '~/utils/node_display'
+import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 import { reconcileSortOrder } from '~/utils/sort_order'
 
 const GROUP_DROPPABLE_ID = 'group-list'
@@ -56,11 +56,13 @@ export function GroupResource({
   expandedGroupIds,
   setGroupExpanded,
   nodeLatencies,
+  onProbe,
 }: {
   highlight?: boolean
   draggingResource?: DraggingResource | null
   expandedGroupIds: ReadonlySet<string>
   setGroupExpanded: (groupId: string, expanded: boolean) => void
+  onProbe?: (id: string) => void
   nodeLatencies?: Record<string, NodeLatencyProbeResult>
 }) {
   const { t } = useTranslation()
@@ -148,10 +150,8 @@ export function GroupResource({
       const title = node.tag || node.name || node.address || node.id
       const description = [node.name && node.name !== title ? node.name : '', node.address].filter(Boolean).join(' · ')
       const latencyResult = nodeLatencies?.[node.id]
-      const latency = formatNodeLatencyCardLabel(latencyResult, t('latency.unavailable'))
-      const latencyCardTone = getNodeLatencyCardTone(latencyResult)
-      const latencyTone: GroupPickerItem['latencyTone'] =
-        latencyCardTone === 'success' ? 'primary' : latencyCardTone === 'failure' ? 'destructive' : 'default'
+      const latency = cardLatency(latencyResult, t)
+      const latencyTone = getNodeLatencyCardTone(latencyResult)
 
       return {
         id: node.id,
@@ -250,27 +250,41 @@ export function GroupResource({
         onRemove={() => removeGroupMutation.mutate({ id: groupId, defaultGroupID })}
         onRename={(newName) => renameGroupMutation.mutate({ id: groupId, name: newName })}
         actions={
-          <SimpleTooltip label={t('actions.settings')}>
-            <Button
-              variant="ghost"
-              size="xs"
-              aria-label={t('actions.settings')}
-              onClick={() => {
-                updateGroupFormModalRef.current?.setEditingID(groupId)
+          <>
+            <SimpleTooltip label={t('latency.group')}>
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-label={t('latency.group')}
+                disabled={!onProbe}
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                onClick={() => onProbe?.(groupId)}
+              >
+                <Gauge className="h-4 w-4" />
+              </Button>
+            </SimpleTooltip>
+            <SimpleTooltip label={t('actions.settings')}>
+              <Button
+                variant="ghost"
+                size="xs"
+                aria-label={t('actions.settings')}
+                onClick={() => {
+                  updateGroupFormModalRef.current?.setEditingID(groupId)
 
-                updateGroupFormModalRef.current?.initOrigins({
-                  name,
-                  policy,
-                  version,
-                  followSubscriptionUpdates: policy === Policy.Fixed ? !!followSubscriptionUpdates : true,
-                })
+                  updateGroupFormModalRef.current?.initOrigins({
+                    name,
+                    policy,
+                    version,
+                    followSubscriptionUpdates: policy === Policy.Fixed ? !!followSubscriptionUpdates : true,
+                  })
 
-                openUpdateGroupFormModal()
-              }}
-            >
-              <Settings2 className="h-4 w-4" />
-            </Button>
-          </SimpleTooltip>
+                  openUpdateGroupFormModal()
+                }}
+              >
+                <Settings2 className="h-4 w-4" />
+              </Button>
+            </SimpleTooltip>
+          </>
         }
       >
         <SortableGroupContent

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import type { ConfigStatus } from './pool_status'
 import type { TrafficOverviewQueryData } from '~/apis/types'
 import type { ChartConfig } from '~/components/ui/chart'
 import dayjs from 'dayjs'
@@ -6,8 +7,9 @@ import { Activity, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-
 import { deriveRuntimeStatus } from '~/apis/runtime_status'
+
+import { LatencyBadge } from '~/components/ui/badge'
 import { Card, CardContent, CardTitle } from '~/components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '~/components/ui/chart'
 import { cn } from '~/lib/utils'
@@ -211,7 +213,7 @@ function formatRuntimeToken(value: string | null | undefined) {
   }
 }
 
-type HeaderChipTone = 'neutral' | 'tcx' | 'tc' | 'netkit' | 'veth' | 'latency' | 'resource'
+type HeaderChipTone = 'neutral' | 'tcx' | 'tc' | 'netkit' | 'veth' | 'resource'
 type RuntimeStatusTone = 'enhanced' | 'comm'
 
 function runtimeTokenTone(value: string) {
@@ -246,7 +248,6 @@ function createHeaderChipValueStyle(tone: HeaderChipTone): CSSProperties {
     tc: 'var(--chart-5)',
     netkit: 'var(--chart-2)',
     veth: 'var(--chart-4)',
-    latency: 'var(--chart-3)',
     resource: 'var(--foreground)',
   }
   const accent = accentByTone[tone]
@@ -299,32 +300,27 @@ function runtimeStatusTone(runtime?: TrafficOverviewQueryData['runtime']): Runti
   return 'enhanced'
 }
 
-function StatusBadge({
-  running,
-  label,
-  tone = 'enhanced',
-  title,
-}: {
-  running?: boolean
-  label: string
-  tone?: RuntimeStatusTone
-  title?: string
-}) {
+const statusBadgeColors = {
+  enhanced: 'border-primary/12 bg-primary/8 text-primary',
+  comm: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  neutral: 'border-muted-foreground/16 bg-muted/50 text-muted-foreground',
+  pending: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  error: 'border-destructive/20 bg-destructive/10 text-destructive',
+}
+
+function StatusBadge({ label, tone }: { label: string; tone: keyof typeof statusBadgeColors }) {
   return (
     <span
-      title={title}
+      title={label}
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold',
-        running && tone === 'comm' && 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-        running && tone === 'enhanced' && 'border-primary/12 bg-primary/8 text-primary',
-        !running && 'border-muted-foreground/16 bg-muted/50 text-muted-foreground',
+        'inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold',
+        statusBadgeColors[tone],
       )}
     >
       {label}
     </span>
   )
 }
-
 function HeaderChip({
   label,
   value,
@@ -355,7 +351,8 @@ function HeaderChip({
   )
 }
 
-interface TrafficOverviewProps {
+export interface TrafficOverviewProps {
+  configStatus: ConfigStatus
   nodeCount?: number
   subscriptionCount?: number
   minLatencyMs?: number
@@ -451,7 +448,13 @@ const TrafficChart = memo(
   },
 )
 
-export function TrafficOverview({ nodeCount, subscriptionCount, minLatencyMs, runtimeOverview }: TrafficOverviewProps) {
+export function TrafficOverview({
+  configStatus,
+  nodeCount,
+  subscriptionCount,
+  minLatencyMs,
+  runtimeOverview,
+}: TrafficOverviewProps) {
   const { t } = useTranslation()
   // Derive time from telemetry; a second timer would rerender the whole chart.
   const sampleTime = parseChartTimestampMs(runtimeOverview?.updatedAt)
@@ -514,6 +517,16 @@ export function TrafficOverview({ nodeCount, subscriptionCount, minLatencyMs, ru
       : '—'
   const runtimeStatusLabel = t(`trafficOverview.runtimeStates.${runtimeStatus.status}` as never) as string
   const runtimeStatusBadgeTone = runtimeStatusTone(runtime)
+  const running = runtimeStatus.status === 'running'
+  const configTone = {
+    aligned: runtimeStatusBadgeTone,
+    unknown: 'neutral',
+    pending: 'pending',
+    inconsistent: 'error',
+    blocked: 'error',
+  } as const
+  const showConfig =
+    running || configStatus === 'blocked' || configStatus === 'inconsistent' || configStatus === 'pending'
   const attachBackendLabel = formatRuntimeToken(runtime?.attachBackend)
   const linkModeLabel = formatRuntimeToken(runtime?.netnsLinkMode)
   const minLatencyLabel =
@@ -529,19 +542,25 @@ export function TrafficOverview({ nodeCount, subscriptionCount, minLatencyMs, ru
     <Card withBorder padding="none" className="traffic-panel gap-0 overflow-hidden rounded-xl bg-card shadow-none">
       <CardContent className="border-b border-border px-4 py-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="rounded-full border border-primary/12 bg-primary/7 p-1.5 text-primary">
-              <Activity className="h-4 w-4" />
+          <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="shrink-0 rounded-full border border-primary/12 bg-primary/7 p-1.5 text-primary">
+                <Activity className="h-4 w-4" />
+              </div>
+              <CardTitle className="text-base text-foreground">{t('trafficOverview.title')}</CardTitle>
             </div>
-            <CardTitle className="truncate text-base text-foreground">{t('trafficOverview.title')}</CardTitle>
-            <StatusBadge
-              running={runtimeStatus.status === 'running'}
-              label={runtimeStatusLabel}
-              tone={runtimeStatusBadgeTone}
-              title={runtimeStatusLabel}
-            />
+            <div
+              role="status"
+              aria-atomic="true"
+              className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1.5"
+            >
+              <StatusBadge label={runtimeStatusLabel} tone={running ? runtimeStatusBadgeTone : 'neutral'} />
+              {configStatus && showConfig && (
+                <StatusBadge label={t(`groupPicker.syncStates.${configStatus}`)} tone={configTone[configStatus]} />
+              )}
+            </div>
           </div>
-          <div className="text-right">
+          <div className="col-start-2 row-start-1 text-right">
             <p className="mb-1 text-[10px] text-muted-foreground">{t('design.lastSample')}</p>
             <CurrentTimeText now={now} className="font-mono text-xs" />
           </div>
@@ -557,11 +576,12 @@ export function TrafficOverview({ nodeCount, subscriptionCount, minLatencyMs, ru
               value={linkModeLabel}
               tone={runtimeTokenTone(linkModeLabel)}
             />
-            <HeaderChip
-              label={t('trafficOverview.minLatency')}
-              value={minLatencyLabel}
-              tone={typeof minLatencyMs === 'number' && Number.isFinite(minLatencyMs) ? 'latency' : 'neutral'}
-            />
+            <LatencyBadge
+              tone={typeof minLatencyMs === 'number' && Number.isFinite(minLatencyMs) ? 'success' : 'unavailable'}
+            >
+              <span className="mr-1.5 font-medium text-muted-foreground">{t('trafficOverview.minLatency')}</span>
+              {minLatencyLabel}
+            </LatencyBadge>
             <HeaderChip
               value={`${t('trafficOverview.subscriptions')} ${subscriptionCount ?? '—'} · ${t('trafficOverview.nodes')} ${nodeCount ?? '—'}`}
               tone="resource"

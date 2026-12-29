@@ -26,6 +26,7 @@ import { mockFilter } from './subscription_filter'
 
 type QueryRecord = Record<string, APIQueryValue>
 interface MockLatencyResult {
+  familyResults?: import('~/apis/types').LatencyFamily[]
   id: string
   latencyMs: number
   alive: boolean
@@ -34,6 +35,11 @@ interface MockLatencyResult {
 }
 
 interface MockLatencyJob {
+  snapshot_seq: number
+  saved: number
+  unfinished_ids: number[]
+  failed_ids: number[]
+  job_id: string
   id: number
   status: string
   total: number
@@ -87,6 +93,7 @@ const mockStorage = new Map<string, string>([
 const mockLatencyById = new Map<string, MockLatencyResult>()
 let mockLatencyJob: MockLatencyJob | null = null
 let mockNextLatencyJobID = 1
+const mockRequests = new Map<string, { digest: string; job: MockLatencyJob }>()
 let mockRuntimeLogLevel = 'error'
 let mockGeodataSourceUrls: Record<GeodataKind, string> = {
   geosite: '',
@@ -589,13 +596,24 @@ export class MockAPIClient implements APIClientInterface {
       case 'GET /geodata/settings':
         return mockGeodataSettings() as T
       case 'GET /nodes/latencies':
-        return { items: Array.from(mockLatencyById.values()), job: mockLatencyJob } as T
+        return {
+          items: Array.from(mockLatencyById.values()),
+          ttl_sec: 1800,
+          server_now: Math.floor(Date.now() / 1000),
+          job: mockLatencyJob,
+        } as T
       case 'POST /nodes/latencies':
         return updateMockLatencyJob(body) as T
-      case 'GET /nodes/latencies/job':
-        return { job: mockLatencyJob } as T
+      case 'GET /nodes/latencies/job': {
+        const job = query?.client_request_id
+          ? mockRequests.get(String(query.client_request_id))?.job
+          : query?.job_id
+            ? Array.from(mockRequests.values()).find((row) => row.job.job_id === query.job_id)?.job
+            : mockLatencyJob
+        return { job: job ?? null } as T
+      }
       case 'DELETE /nodes/latencies/job': {
-        const requestedID = Number((body as { id?: number } | undefined)?.id)
+        const requestedID = Number((body as { job_id?: string } | undefined)?.job_id)
         if (!mockLatencyJob || mockLatencyJob.id !== requestedID) {
           throw new Error('manual latency probe job does not match current job')
         }
@@ -610,7 +628,7 @@ export class MockAPIClient implements APIClientInterface {
         return { job: mockLatencyJob } as T
       }
       case 'GET /nodes':
-        if (toQueryBool(query?.independent) === false) {
+        if (query?.independent !== undefined && !toQueryBool(query.independent)) {
           const subscriptionNodes = mockSubscriptions.subscriptions.flatMap((subscription) =>
             subscription.nodes.items.map((node) => toMockNodeAPI(node, subscription.id)),
           )
@@ -1154,8 +1172,6 @@ function optionalNumericID(value?: string | number | null): number | undefined {
 function allMockLatencyNodeIds() {
   const ids = new Set<string>()
   const addID = (id: string | number) => {
-    ids.add(String(id))
-
     const parsed = numericID(id)
     if (parsed > 0) {
       ids.add(String(parsed))
@@ -1445,44 +1461,50 @@ function refreshMockSubscription(subscriptionID: string | number) {
 }
 
 function requestedMockLatencyNodeIds(body: unknown) {
-  const ids = (body as { ids?: unknown })?.ids
-  if (!Array.isArray(ids)) return allMockLatencyNodeIds()
-
-  const allIds = allMockLatencyNodeIds()
-  const requestedIds = new Set<string>()
-
-  for (const rawId of ids) {
-    const id = String(rawId)
-    if (!id || id === 'NaN' || id === '0' || id === 'null' || id === 'undefined') {
-      continue
-    }
-
-    requestedIds.add(id)
-
-    const parsed = numericID(id)
-    if (parsed <= 0) {
-      continue
-    }
-
-    requestedIds.add(String(parsed))
-    for (const candidate of allIds) {
-      if (numericID(candidate) === parsed) {
-        requestedIds.add(candidate)
-      }
-    }
+  const req = body as { scope: string; ids?: number[]; group_id?: number; subscription_id?: number }
+  const all = allMockLatencyNodeIds()
+  if (req.scope === 'all' && req.ids === undefined && !req.subscription_id && !req.group_id) return all
+  if (req.scope === 'group') {
+    const group = mockGroups.groups.find((item) => numericID(item.id) === req.group_id)
+    if (!group) throw new Error('unknown group')
+    return Array.from(
+      new Set(
+        [
+          ...group.nodes,
+          ...group.subscriptions.flatMap((binding) => materializeMockGroupSubscriptionBinding(binding).matchedNodes),
+        ].map((node) => String(numericID(node.id))),
+      ),
+    )
   }
-
-  return requestedIds.size > 0 ? Array.from(requestedIds) : allIds
+  if (req.scope === 'subscription') {
+    const sub = mockSubscriptions.subscriptions.find((item) => numericID(item.id) === req.subscription_id)
+    if (!sub) throw new Error('unknown subscription')
+    return sub.nodes.items.map((node) => String(numericID(node.id)))
+  }
+  const selected = req.ids
+  if (
+    req.scope !== 'selected' ||
+    !Array.isArray(selected) ||
+    !selected.length ||
+    selected.some((id) => !Number.isSafeInteger(id) || id <= 0 || !all.some((candidate) => numericID(candidate) === id))
+  ) {
+    throw new Error('invalid latency scope or ids')
+  }
+  return Array.from(new Set(selected)).map(String)
 }
 
 function updateMockLatencies(body: unknown) {
-  const testedAt = new Date().toISOString()
+  const testedAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString()
 
   const results = requestedMockLatencyNodeIds(body).map((id): MockLatencyResult => {
     const seed = Array.from(id).reduce((sum, char) => sum + char.charCodeAt(0), 0)
     return {
       id,
       latencyMs: 28 + (seed % 86),
+      familyResults: [
+        { family: 'ipv4', probeType: 'tcp', testedAt, status: 'ok', alive: true, latencyMs: 28 + (seed % 86) },
+        { family: 'ipv6', probeType: 'tcp', testedAt, status: 'not_applicable', alive: false },
+      ],
       alive: true,
       testedAt,
       message: 'mock',
@@ -1497,11 +1519,40 @@ function updateMockLatencies(body: unknown) {
 }
 
 function updateMockLatencyJob(body: unknown) {
+  const req = body as {
+    client_request_id?: string
+    source_job_id?: string
+    scope?: string
+    ids?: number[]
+    group_id?: number
+    subscription_id?: number
+  }
+  const key = req?.client_request_id
+  if (!key || !key.trim()) throw new Error('client_request_id required')
+  const digest = JSON.stringify([
+    req.scope,
+    req.source_job_id,
+    req.group_id,
+    req.subscription_id,
+    req.ids && [...new Set(req.ids)].sort(),
+  ])
+  const existing = mockRequests.get(key)
+  if (existing) {
+    if (existing.digest !== digest) throw new Error('request_id_conflict')
+    return { items: [], admission: 'existing', job: existing.job }
+  }
   const queuedAt = new Date().toISOString()
+  if (req.source_job_id) throw new Error('no matching failed or unfinished members')
   const items = updateMockLatencies(body)
+  if (!items.length) throw new Error('empty target')
   mockLatencyJob = {
+    job_id: String(mockNextLatencyJobID),
+    snapshot_seq: 4,
+    saved: items.length,
+    unfinished_ids: [],
+    failed_ids: [],
     id: mockNextLatencyJobID++,
-    status: 'finished',
+    status: 'completed',
     total: items.length,
     completed: items.length,
     succeeded: items.filter((item) => item.alive).length,
@@ -1511,7 +1562,8 @@ function updateMockLatencyJob(body: unknown) {
     finishedAt: new Date().toISOString(),
     message: 'mock manual latency probe finished',
   }
-  return { items, admission: 'started', job: mockLatencyJob }
+  mockRequests.set(key, { digest, job: mockLatencyJob })
+  return { items, ttl_sec: 1800, server_now: Math.floor(Date.now() / 1000), admission: 'started', job: mockLatencyJob }
 }
 
 export { isMockMode, MOCK_DEFAULT_IDS }

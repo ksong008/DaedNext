@@ -1,9 +1,13 @@
+import type { TFunction } from 'i18next'
+import type { NodeLatencyProbeResult } from '~/apis/types'
 export interface NodeProtocolParts {
   protocol?: string
   transport?: string
 }
 
-export interface NodeLatencyCardResult {
+export interface NodeLatencyCardResult extends Partial<
+  Pick<NodeLatencyProbeResult, 'rankFamily' | 'expiredLatency' | 'needsRetest' | 'familyResults' | 'testedAt'>
+> {
   latencyMs?: number | null
   alive?: boolean
   message?: string | null
@@ -43,13 +47,22 @@ export function formatNodeLatencyCardLabel(
   result: NodeLatencyCardResult | undefined,
   unavailableLabel: string,
   failLabel = 'fail',
+  t?: TFunction,
 ): string {
   if (!result) {
     return unavailableLabel
   }
-  if (typeof result.latencyMs === 'number') {
-    return `${result.latencyMs} ms`
+  if (result.alive !== false && typeof result.latencyMs === 'number' && Number.isFinite(result.latencyMs)) {
+    return latencyValue(result.latencyMs, result.rankFamily)
   }
+  if (result.expiredLatency) {
+    const { ms, family } = result.expiredLatency
+    return `${latencyValue(ms, family)} · ${t?.('latency.stale') ?? 'Expired'}`
+  }
+  if (result.needsRetest) return t?.('latency.retest') ?? unavailableLabel
+  const status = failureStatus(result)
+  if (status === 'timeout') return t?.('latency.timeout') ?? failLabel
+  if (status === 'failed') return failLabel
   if (result.message && result.message !== 'no latency result') {
     return failLabel
   }
@@ -60,8 +73,21 @@ export function getNodeLatencyCardTone(result: NodeLatencyCardResult | undefined
   if (!result) {
     return 'unavailable'
   }
-  if (typeof result.latencyMs === 'number' && Number.isFinite(result.latencyMs)) {
+  if (result.alive !== false && typeof result.latencyMs === 'number' && Number.isFinite(result.latencyMs)) {
     return 'success'
   }
+  if (result.expiredLatency || result.needsRetest || result.testedAt === '') return 'unavailable'
   return 'failure'
+}
+
+function failureStatus(result: NodeLatencyCardResult) {
+  const rows = result.familyResults?.filter((r) => r.probeType === 'tcp' && r.testedAt === result.testedAt)
+  return rows?.find((r) => r.status === 'timeout')?.status ?? rows?.find((r) => r.status === 'failed')?.status
+}
+function latencyValue(ms: number, family?: string) {
+  const label = family === 'ipv4' ? ' · IPv4' : family === 'ipv6' ? ' · IPv6' : ''
+  return `${ms} ms${label}`
+}
+export function cardLatency(result: NodeLatencyCardResult | undefined, t: TFunction) {
+  return formatNodeLatencyCardLabel(result, '—', t('latency.failed'), t)
 }

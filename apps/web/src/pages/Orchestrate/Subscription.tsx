@@ -31,6 +31,7 @@ import { SubscriptionNodeWindow } from './SubscriptionNodeWindow'
 export function SubscriptionResource({
   sortedSubscriptions,
   nodeLatencies,
+  onProbe,
   testingLatencies,
   cancellingLatencies,
   testingLatencyProgress,
@@ -39,6 +40,7 @@ export function SubscriptionResource({
   onCancelNodeLatencies,
 }: {
   sortedSubscriptions: SubscriptionListView['subscriptions']
+  onProbe?: (id: string) => void
   nodeLatencies?: Record<string, NodeLatencyProbeResult>
   testingLatencies?: boolean
   cancellingLatencies?: boolean
@@ -91,7 +93,9 @@ export function SubscriptionResource({
   const importSubscriptionsMutation = useImportSubscriptionsMutation()
   const updateSubscriptionsMutation = useUpdateSubscriptionsMutation()
   const updateSubscriptionMutation = useUpdateSubscriptionMutation()
-  const measuredNodeCount = Object.keys(nodeLatencies || {}).length
+  const measuredNodeCount = Object.values(nodeLatencies || {}).filter(
+    (row) => row.alive && Number.isFinite(row.latencyMs),
+  ).length
   const latencyActionStatus = testingLatencyProgress
     ? `${testingLatencyProgress.completed}/${testingLatencyProgress.total}`
     : lastLatencyProbeAt
@@ -180,6 +184,18 @@ export function SubscriptionResource({
                   leftSection={`${nodes.items.length} ${t('node')}`}
                   actions={
                     <Fragment>
+                      <SimpleTooltip label={t('latency.subscription')}>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          aria-label={t('latency.subscription')}
+                          disabled={!onProbe}
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                          onClick={() => onProbe?.(subscriptionID)}
+                        >
+                          <Gauge className="h-4 w-4" />
+                        </Button>
+                      </SimpleTooltip>
                       <SimpleTooltip label={t('actions.edit')}>
                         <Button
                           variant="ghost"

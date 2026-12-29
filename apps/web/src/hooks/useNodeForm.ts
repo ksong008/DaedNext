@@ -44,7 +44,7 @@ export interface UseNodeFormReturn<TFormValues extends FieldValues> {
   /** Form control for advanced usage */
   control: UseFormReturn<TFormValues>['control']
   /** Translation function */
-  t: ReturnType<typeof useTranslation>['t']
+  t: import('i18next').TFunction<'translation'>
   /** Load values from a protocol URL */
   loadFromURL: (url: string) => boolean
   /** Original react-hook-form instance for advanced usage */
