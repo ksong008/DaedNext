@@ -4,7 +4,7 @@ import type { QRCodeModalRef } from '~/components/QRCodeModal'
 import { Droppable } from '@hello-pangea/dnd'
 import dayjs from 'dayjs'
 import { CloudCog, CloudUpload, Download, Eye, Gauge, Pencil, Square } from 'lucide-react'
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useImportSubscriptionsMutation,
@@ -27,6 +27,57 @@ import { UpdateSubscriptionAction } from '~/components/UpdateSubscriptionAction'
 import { useDisclosure } from '~/hooks'
 import { cn } from '~/lib/utils'
 import { SubscriptionNodeWindow } from './SubscriptionNodeWindow'
+
+function revealSubscription(item: HTMLElement) {
+  const list = item.closest<HTMLElement>('[data-subscription-list]')
+  if (!list) return
+
+  const bounds = list.getBoundingClientRect()
+  const panel = item.getBoundingClientRect()
+  const header = document.querySelector('.console-header')?.getBoundingClientRect().bottom ?? 0
+  const nav = document.querySelector('.shell-mobile-nav')?.getBoundingClientRect()
+  const bottom = nav?.height ? nav.top : window.innerHeight
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+
+  // Reveal the whole panel when it fits, otherwise keep its trigger and first rows in view.
+  const inside = Math.max(0, Math.min(panel.bottom - bounds.bottom, panel.top - bounds.top))
+  const visibleEnd = Math.min(panel.bottom - inside, bounds.bottom)
+  const page = Math.max(0, Math.min(visibleEnd - bottom, panel.top - inside - header))
+  if (inside > 0) list.scrollBy({ top: Math.ceil(inside), behavior })
+  if (page > 0) window.scrollBy({ top: Math.ceil(page), behavior })
+}
+
+function SubscriptionNodes({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation()
+  const itemRef = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    const item = itemRef.current
+    if (!open || !item) return
+
+    let cancelled = false
+    const frame = requestAnimationFrame(async () => {
+      const content = item.querySelector('[data-slot="accordion-content"]')
+      if (!content) return
+      await Promise.allSettled(content.getAnimations().map((animation) => animation.finished))
+      if (!cancelled && item.dataset.state === 'open') revealSubscription(item)
+    })
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
+  }, [open])
+
+  return (
+    <Accordion type="single" collapsible className="mt-2 w-full" onValueChange={(value) => setOpen(!!value)}>
+      <AccordionItem ref={itemRef} value="node" className="border-none">
+        <AccordionTrigger className="py-1 text-xs hover:no-underline">{t('actions.show content')}</AccordionTrigger>
+        <AccordionContent>{children}</AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  )
+}
 
 export function SubscriptionResource({
   sortedSubscriptions,
@@ -166,6 +217,7 @@ export function SubscriptionResource({
           <div
             ref={provided.innerRef}
             {...provided.droppableProps}
+            data-subscription-list=""
             className={cn(
               'flex max-h-[min(760px,calc(100vh-16rem))] min-h-[100px] flex-col gap-3 overflow-y-auto overscroll-contain pr-1',
               snapshot.isDraggingOver && 'bg-primary/5 rounded-lg',
@@ -256,21 +308,14 @@ export function SubscriptionResource({
 
                   <Spoiler label={link} showLabel={t('actions.show sensitive')} hideLabel={t('actions.hide')} />
 
-                  <Accordion type="single" collapsible className="w-full mt-2">
-                    <AccordionItem value="node" className="border-none">
-                      <AccordionTrigger className="text-xs py-1 hover:no-underline">
-                        {t('actions.show content')}
-                      </AccordionTrigger>
-                      <AccordionContent>
-                        <SubscriptionNodeWindow
-                          subscriptionId={subscriptionID}
-                          revision={updatedAt}
-                          nodes={nodes.items}
-                          nodeLatencies={nodeLatencies}
-                        />
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
+                  <SubscriptionNodes>
+                    <SubscriptionNodeWindow
+                      subscriptionId={subscriptionID}
+                      revision={updatedAt}
+                      nodes={nodes.items}
+                      nodeLatencies={nodeLatencies}
+                    />
+                  </SubscriptionNodes>
                 </SortableSubscriptionCard>
               ),
             )}
