@@ -88,6 +88,27 @@ This project and everyone participating in it is governed by our commitment to p
    pnpm dev
    ```
 
+### Local Web checks
+
+Use Node.js 22.12 or later, the pnpm version in `package.json`, Bash and ripgrep.
+Run `pnpm install --frozen-lockfile` from the repository root.
+
+- `pnpm check:web` runs source checks, ESLint, Stylelint, TypeScript and Web unit tests without rewriting source files. It needs no browsers.
+- `pnpm lint:css` checks the Web stylesheets alone.
+- `pnpm test:e2e` builds the workspace dependencies and runs the Chromium and Firefox suites.
+- `pnpm check:all` adds a production build (including bundle checks) and the browser suites to `check:web`. Set `RUST_WORKSPACE` or `DAENEXT_ROOT` to a matching DaeNext checkout with Cargo available to include protocol fixture checks.
+
+Install browsers manually if needed with `pnpm exec playwright install chromium firefox`.
+Run either shard independently or select a single browser and suite.
+
+```sh
+pnpm test:e2e --shard=1/2
+pnpm test:e2e --shard=2/2
+pnpm test:e2e --project=firefox e2e/group-filter.spec.ts
+```
+
+Playwright serves built files from temporary directories via request interception, blocks external requests and uses synthetic log and traffic streams. These checks run without a gateway or credentials. Failure screenshots go under `.web-quality/results/`, which Playwright clears on the next run. Specify a distinct `--output` directory for each concurrent shard. The production build uses the standard `dist` directories.
+
 ### Keeping Your Fork Updated
 
 ```bash
