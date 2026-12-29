@@ -60,6 +60,7 @@ shift
 rootfs=
 output=
 arch=
+version=
 scripts=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -74,6 +75,7 @@ while [ "$#" -gt 0 ]; do
     --info)
       case "$2" in
         arch:*) arch="${2#arch:}" ;;
+        version:*) version="${2#version:}" ;;
       esac
       shift 2
       ;;
@@ -91,17 +93,25 @@ done
 test -n "$rootfs"
 test -n "$output"
 test -n "$arch"
+test -n "$version"
 test "${scripts[*]}" = "post-install post-upgrade pre-deinstall"
 test "$(cat "$rootfs/lib/upgrade/keep.d/daed")" = /etc/daed/
 test "$(cat "$rootfs/lib/apk/packages/daed.conffiles")" = /etc/config/daed
 config_hash="$(sha256sum <"$rootfs/etc/config/daed")"
 test "$(cat "$rootfs/lib/apk/packages/daed.conffiles_static")" = "/etc/config/daed ${config_hash%% *}"
-printf 'arch=%s\nbinary_sha256=%s\n' "$arch" "$(sha256sum "$rootfs/usr/bin/daed" | awk '{print $1}')" >"$output"
+printf 'arch=%s\nversion=%s\nbinary_sha256=%s\n' "$arch" "$version" "$(sha256sum "$rootfs/usr/bin/daed" | awk '{print $1}')" >"$output"
 EOF
 chmod 0755 "$fake_apk"
 APK_TOOL="$fake_apk"
-PACKAGE_VERSION=3.1.0
-PACKAGE_RELEASE=1
+PACKAGE_VERSION=3.2.0
+OPENWRT_PACKAGE_RELEASE=102~rb2
+if check_openwrt_package_release 2>"$work_dir/rejected"; then
+  echo 'OpenWrt accepted a nonnumeric package revision' >&2
+  exit 1
+fi
+grep -Fq OPENWRT_PACKAGE_RELEASE "$work_dir/rejected"
+OPENWRT_PACKAGE_RELEASE=102
+check_openwrt_package_release
 
 for package_arch in $OPENWRT_ARM64_PACKAGE_ARCHES; do
   ipk="$work_dir/daed_${package_arch}.ipk"
@@ -111,7 +121,8 @@ for package_arch in $OPENWRT_ARM64_PACKAGE_ARCHES; do
 
   test "$(tar -tzf "$ipk")" = "$(printf '%s\n' ./debian-binary ./data.tar.gz ./control.tar.gz)"
   test "$(tar -xzOf "$ipk" ./debian-binary)" = 2.0
-  ipk_arch="$(tar -xzOf "$ipk" ./control.tar.gz | tar -xzO ./control | sed -n 's/^Architecture: //p')"
+  ipk_control="$(tar -xzOf "$ipk" ./control.tar.gz | tar -xzO ./control)"
+  ipk_arch="$(sed -n 's/^Architecture: //p' <<< "$ipk_control")"
   ipk_hash="$(tar -xzOf "$ipk" ./data.tar.gz | tar -xzO ./usr/bin/daed | sha256sum | awk '{print $1}')"
   test "$(tar -xzOf "$ipk" ./data.tar.gz | tar -xzO ./lib/upgrade/keep.d/daed)" = /etc/daed/
   test ! -e "$rootfs/lib/apk"
@@ -120,6 +131,8 @@ for package_arch in $OPENWRT_ARM64_PACKAGE_ARCHES; do
 
   test "$ipk_arch" = "$package_arch"
   test "$apk_arch" = "$package_arch"
+  test "$(sed -n 's/^Version: //p' <<< "$ipk_control")" = 3.2.0-r102
+  test "$(sed -n 's/^version=//p' "$apk")" = 3.2.0-r102
   test "$ipk_hash" = "$expected_hash"
   test "$apk_hash" = "$expected_hash"
 done

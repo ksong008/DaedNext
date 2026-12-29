@@ -9,6 +9,8 @@ import subprocess
 
 def daemon_package(core):
     core = Path(core).resolve()
+    if not (core / "Cargo.toml").is_file():
+        raise ValueError(f"DaeNext Cargo.toml is missing in {core}. Set RUST_WORKSPACE to your BoringSSL core checkout.")
     metadata = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
         "--manifest-path", str(core / "Cargo.toml"),
@@ -39,12 +41,20 @@ def product_features(core, extra=""):
         ("native-ebpf", "native-ebpf"),
         ("allocator-jemalloc", "jemalloc"),
         ("native-ebpf", "bpf-btf"),
+        ("craftls-tls", "craftls"),
         ("test-boringssl-tcp-tls", "boringssl-tcp"),
         ("test-boringssl-quic", "boringssl-quic"),
         ("allocator-system", "allocator-system"),
     ]:
         if feature in enabled:
             labels.append(label)
+    return labels
+
+
+def boringssl_product_features(core, extra=""):
+    labels = product_features(core, extra)
+    if "craftls" in labels or not {"boringssl-tcp", "boringssl-quic"}.issubset(labels):
+        raise ValueError(f"DaeNext workspace {core} must build with the BoringSSL TLS backend. Check RUST_WORKSPACE and RUST_FEATURES.")
     return labels
 
 
@@ -58,6 +68,6 @@ if __name__ == "__main__":
         if args.package:
             print(daemon_package(args.core)["name"])
         else:
-            print(",".join(product_features(args.core, args.features)))
+            print(",".join(boringssl_product_features(args.core, args.features)))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         raise SystemExit(f"Product build identity check failed: {error}") from error

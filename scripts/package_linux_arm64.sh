@@ -4,14 +4,14 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_WEB_DIR="${PACKAGE_WEB_DIR:-$ROOT_DIR/dist}"
 PACKAGE_GEODATA_DIR="${PACKAGE_GEODATA_DIR:-$ROOT_DIR/build/package-sources/geodata}"
-DAENEXT_ROOT="${DAENEXT_ROOT:-$(
+DAENEXT_ROOT="${RUST_WORKSPACE:-${DAENEXT_ROOT:-$(
   for directory in "$ROOT_DIR/DaeNext" "$ROOT_DIR/../DaeNext-boringssl" "$ROOT_DIR/../../DaeNext-boringssl" "$ROOT_DIR/../DaeNext" "$ROOT_DIR/../../DaeNext"; do
     if [ -f "$directory/Cargo.toml" ]; then
       cd "$directory" && pwd
       break
     fi
   done
-)}"
+)}}"
 RUST_TARGET="${RUST_TARGET:-aarch64-unknown-linux-gnu}"
 DEB_ARCH="${DEB_ARCH:-arm64}"
 RPM_ARCH="${RPM_ARCH:-aarch64}"
@@ -142,6 +142,12 @@ package_linux() {
 }
 
 main() {
+  require_file "$DAENEXT_ROOT/Cargo.toml"
+  DAENEXT_ROOT="$(cd -- "$DAENEXT_ROOT" && pwd)"
+  if [[ -z "${DAED_VERSION:-}" && ! "$PACKAGE_RELEASE" =~ ^[0-9]+$ ]]; then
+    echo 'Set DAED_VERSION when PACKAGE_RELEASE is not numeric' >&2
+    exit 1
+  fi
   mkdir -p "$OUT_DIR"
   if [ -z "$PACKAGE_VERSION" ]; then
     PACKAGE_VERSION="$(version_from_workspace)"

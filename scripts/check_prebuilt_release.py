@@ -9,7 +9,7 @@ import re
 import subprocess
 from tempfile import NamedTemporaryFile
 
-from product_build_identity import product_features
+from product_build_identity import boringssl_product_features
 
 
 def output(command, cwd=None):
@@ -36,6 +36,15 @@ def validate_identity(line, expected):
             raise ValueError(
                 f"binary {key} mismatch: expected {value}, got {fields.get(key)}"
             )
+
+
+def expected_binary_version(environ):
+    if version := environ.get("DAED_VERSION"):
+        return version
+    release = environ["PACKAGE_RELEASE"]
+    if not re.fullmatch(r"[0-9]+", release):
+        raise ValueError("set DAED_VERSION when PACKAGE_RELEASE is not numeric")
+    return f"{environ['PACKAGE_VERSION']}-rb{release}"
 
 
 def sha256(path):
@@ -119,9 +128,9 @@ def main():
     if not core:
         raise ValueError("set RUST_WORKSPACE to the DaeNext source checkout")
     core = Path(core).resolve()
+    labels = ",".join(boringssl_product_features(core, os.environ.get("RUST_FEATURES", "native-ebpf")))
     core_head, ui_head = source_head(core), source_head(ui)
-    version = f"{os.environ['PACKAGE_VERSION']}-rb{os.environ['PACKAGE_RELEASE']}"
-    labels = ",".join(product_features(core, os.environ.get("RUST_FEATURES", "native-ebpf")))
+    version = expected_binary_version(os.environ)
     web, geodata = verified_assets(
         args.web_dir or ui / "dist", args.geodata_dir or sources / "geodata",
         sources / "web-provenance.json", args.geodata_checksums or sources / "geodata.SHA256SUMS",

@@ -1,18 +1,10 @@
 name: DaedNext Integration
 
 on:
-  # Temporarily disabled. Re-enable these triggers after CI runtime and cache
-  # behavior have been observed on the default branch.
-  # push:
-  #   branches:
-  #     - work/boringssl
-  # pull_request:
-  #   branches:
-  #     - work/boringssl
   workflow_dispatch:
     inputs:
       daenext_ref:
-        description: Optional DaeNext core branch, tag or SHA. Empty follows work/boringssl.
+        description: Optional DaeNext core branch, tag or SHA. Empty uses .github/daenext-core-ref.
         required: false
         type: string
 
@@ -210,7 +202,17 @@ jobs:
           mkdir -p bundled
           make
       - name: Smoke test
-        run: ./bundled/${{ matrix.output_name }} --version
+        env:
+          CORE_SHA: ${{ needs.resolve-daenext-ref.outputs.daenext_ref }}
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          version="$(./bundled/${{ matrix.output_name }} --version)"
+          printf '%s\n' "$version"
+          grep -Fq " core=${CORE_SHA:0:12} " <<< "$version"
+          for feature in boringssl-tcp boringssl-quic; do
+            grep -Eq " features=([^ ,]+,)*$feature(,|$)" <<< "$version"
+          done
       - name: Collect runtime files
         run: |
           mkdir -p artifact
