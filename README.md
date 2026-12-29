@@ -87,6 +87,35 @@ Global settings leave **Fallback Resolver** blank by default. Set an independent
 IP to enable [emergency DNS](docs/getting-started.md#emergency-dns) when all
 primary servers fail. The editor warns if the IP matches a DNS upstream.
 
+### Choose an ECS egress
+
+In **DNS**, open the configuration in **Simple Mode**. Enable **EDNS Client
+Subnet (ECS)** only for resolvers you trust. ECS shares a network prefix with
+the resolver. Keep the default off to opt in one upstream at a time. If you use
+response rules, check that every resolver they can redirect to is trusted.
+
+1. Name the upstream and choose **Automatic** to follow its DNS egress, or
+   **Manual prefix** for a known public network. Automatic mode needs an HTTPS
+   echo service for the chosen direct or proxy path. The service must return
+   the public IP as plain text.
+2. Override the target on a request rule to use the local direct egress, a
+   proxy group or a node in an active group. Choose a group with one active
+   node for a stable prefix. For example, `route(remote, ecs:'proxy_group:media')`
+   uses the `media` group's prefix while DNS queries still go to `remote`.
+   Use `route(remote, ecs:'off')` to disable injection for a matching domain.
+3. Save, select the configuration and reload. At debug level, look for
+   `dns_ecs` and check `ecs_target`, `ecs_prefix`, `probe_status` and `ecs_cache`.
+   For IPv6, confirm that **Bootstrap DNS** returns AAAA records for the echo
+   service. Without a valid observation the query proceeds without a generated
+   prefix.
+
+The client setting applies to Internet-class queries outside DNS views. Views
+have separate ECS settings. Pass-through (`asis`) queries skip this setting.
+**Keep** forwards an existing client ECS option even when injection is off.
+**Strip** applies your policy
+after removing the original subnet, while respecting the client's address family,
+prefix limit and /0 privacy request. Automatic masks default to /24 and /56.
+
 ### DNS Cache Settings
 
 Open **DNS**, edit the selected DNS configuration, and choose **Simple Mode**.
@@ -102,6 +131,20 @@ The two cache settings are above the upstream server list.
 For example, use `3600` and `30` for a one-hour cache lifetime and a 30-second
 fallback window after expiry. Save the configuration and click **Reload** in the
 header to apply it.
+
+### Manage nodes and troubleshoot routes
+
+- Use **Exclude keywords** on a subscription to skip matching node names on
+  import and refresh. Matching ignores case. Group filters narrow the nodes
+  available to that group without removing them from the subscription.
+- Review fixed group warnings after a refresh. If several nodes match the old
+  selection, select the intended node again before reloading.
+- Set the global expected HTTP status codes for your check URL. Override the
+  HTTP method per group when needed. Run latency checks for a selection,
+  follow progress or cancel the job.
+  Manual results are separate from automatic group health.
+- Filter the **Logs** view to inspect connection and DNS events or the result
+  of an operation. The live view resumes after a reconnect.
 
 ## Mieru Nodes
 
