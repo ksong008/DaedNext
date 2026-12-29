@@ -1050,7 +1050,7 @@
     "ecsStripHelp": "A client’s /0 privacy request is preserved. Other client prefixes are removed. A replacement must use the same address family and cannot be more specific than the client requested.",
     "ecsDefault": "Default for upstreams",
     "ecsManualHelp": "Enter one public address per family, separated by a space. Host bits are masked. Defaults are /24 and /56.",
-    "ecsAutoHelp": "Use the ID of a node admitted to a group in the active configuration. Follow DNS egress for TCP, DoT and DoH, or select a separate direct, group or node egress. Multi-node random groups omit ECS. Use a trusted HTTPS service that sees the exit IP and returns it as plain text. Failed probes omit ECS.",
+    "ecsAutoHelp": "Use the ID of a node admitted to a group in the active configuration. Follow public DNS egress for UDP, TCP, TCP+UDP, DoT, DoH, DoQ and DoH3 (excluding local addresses and paths without HTTPS probe support), or select a separate direct, group or node egress. Multi-node random groups omit ECS. Use a trusted HTTPS service that sees the exit IP and returns it as plain text. Failed probes omit ECS.",
     "ecsDirect": "Direct echo URL",
     "ecsProxy": "Proxy echo URL",
     "ecs_ipv4": "IPv4 bits",
