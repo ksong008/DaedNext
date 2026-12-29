@@ -1,4 +1,6 @@
+import type { ECSMode, ECSSettings } from './ecs'
 export interface Upstream {
+  ecs?: ECSMode
   id: string
   name: string
   link: string
@@ -30,6 +32,7 @@ export interface DNSPreservedLines {
 }
 
 export interface DNSConfig {
+  ecs?: ECSSettings
   bootstrap?: string
   cacheTtl?: number
   staleRetention?: number
