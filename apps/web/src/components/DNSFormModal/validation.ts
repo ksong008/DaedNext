@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { isDnsAddress as isBootstrapAddress } from '~/utils/dnsAddress'
 import { ecsIssue, ecsNeedsBootstrap } from './ecs'
-import { InvalidBootstrapDirective, parseDNSConfig } from './parser'
+import { InvalidBootstrapDirective, InvalidCacheSize, parseDNSConfig } from './parser'
 import { resolverIssue } from './resolvers'
 
 export { isBootstrapAddress }
@@ -40,6 +40,7 @@ export interface DNSFormValidationErrors {
     | 'bootstrapInvalid'
     | 'bootstrapQuoteIPv6'
     | 'invalidConfig'
+    | 'cacheSizeInvalid'
     | ReturnType<typeof ecsIssue>
     | ReturnType<typeof resolverIssue>
 }
@@ -74,7 +75,12 @@ export function validateDNSFormValues(
       }
     }
   } catch (error) {
-    errors.text = error instanceof InvalidBootstrapDirective ? error.reason : 'invalidConfig'
+    errors.text =
+      error instanceof InvalidCacheSize
+        ? 'cacheSizeInvalid'
+        : error instanceof InvalidBootstrapDirective
+          ? error.reason
+          : 'invalidConfig'
   }
   return errors
 }

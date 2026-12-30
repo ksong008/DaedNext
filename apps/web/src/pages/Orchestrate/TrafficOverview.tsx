@@ -152,21 +152,63 @@ function OverviewMetricCard({
   amount,
   unit,
   highlight,
+  hint,
 }: {
   title: string
   amount: string
   unit?: string
   highlight?: boolean
+  hint?: string
 }) {
   return (
-    <div className={cn('overview-metric min-w-0 border-b border-border px-2.5 py-2', highlight && 'bg-primary/5')}>
-      <p className="truncate text-[11px] font-medium text-muted-foreground">{title}</p>
-      <div className="mt-1 flex min-w-0 items-baseline gap-1.5">
-        <span className="truncate font-mono text-base font-medium leading-none tracking-tight text-foreground">
+    <div
+      title={hint}
+      className={cn(
+        'overview-metric flex min-w-0 flex-col border-b border-border px-2.5 py-2',
+        highlight && 'bg-primary/5',
+      )}
+    >
+      <p className="text-[11px] font-medium text-balance text-muted-foreground wrap-anywhere">{title}</p>
+      <div className="mt-auto flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1 pt-1">
+        <span className="break-all font-mono text-base font-medium leading-none tracking-tight text-foreground">
           {amount}
         </span>
         {unit ? <span className="text-xs text-muted-foreground">{unit}</span> : null}
       </div>
+    </div>
+  )
+}
+
+function DNSOverviewMetrics({ data }: { data: TrafficOverviewQueryData['dnsCache'] }) {
+  const { t, i18n } = useTranslation()
+  const number = (value?: number) => value?.toLocaleString(i18n.language) ?? '—'
+  const lookups = data ? data.firstHits + data.firstMisses : 0
+  const rate = data && lookups > 0 ? (100 * data.firstHits) / lookups : undefined
+
+  return (
+    <div className="overview-dns grid min-w-0 grid-cols-2 gap-x-2 border-t border-border p-2 sm:grid-cols-4 lg:auto-rows-fr lg:grid-cols-1 lg:border-l lg:border-t-0">
+      <OverviewMetricCard
+        title={t('trafficOverview.dnsHitRate')}
+        amount={rate?.toLocaleString(i18n.language, { maximumFractionDigits: 1 }) ?? '—'}
+        unit={rate === undefined ? undefined : '%'}
+        hint={t('trafficOverview.dnsHitRateHelp')}
+        highlight
+      />
+      <OverviewMetricCard
+        title={t('trafficOverview.dnsEntries')}
+        amount={number(data?.entries)}
+        unit={data ? `/ ${number(data.entryLimit)}` : undefined}
+      />
+      <OverviewMetricCard
+        title={t('trafficOverview.dnsEvictions')}
+        amount={number(data?.capacityEvictions)}
+        hint={t('trafficOverview.dnsEvictionsHelp')}
+      />
+      <OverviewMetricCard
+        title={t('trafficOverview.dnsUpstream')}
+        amount={number(data?.upstreamExchanges)}
+        hint={t('trafficOverview.dnsUpstreamHelp')}
+      />
     </div>
   )
 }
@@ -595,7 +637,7 @@ export function TrafficOverview({
         </div>
       </CardContent>
 
-      <CardContent className="grid gap-0 p-0 lg:grid-cols-[minmax(0,1fr)_256px]">
+      <CardContent className="grid gap-0 p-0 lg:grid-cols-[minmax(0,1fr)_256px_172px]">
         <div className="min-w-0 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1">
@@ -631,7 +673,7 @@ export function TrafficOverview({
           />
         </div>
 
-        <div className="grid min-w-0 grid-cols-2 gap-x-2 border-t border-border px-2 py-2 sm:grid-cols-4 lg:grid-cols-2 lg:border-l lg:border-t-0">
+        <div className="grid min-w-0 grid-cols-2 gap-x-2 border-t border-border px-2 py-2 sm:grid-cols-4 lg:auto-rows-fr lg:grid-cols-2 lg:border-l lg:border-t-0">
           <OverviewMetricCard
             title={t('trafficOverview.totalUpload')}
             amount={formatBytes(latestSample.uploadTotal).split(' ')[0]}
@@ -671,6 +713,7 @@ export function TrafficOverview({
             unit="%"
           />
         </div>
+        <DNSOverviewMetrics data={runtimeOverview?.dnsCache} />
       </CardContent>
     </Card>
   )

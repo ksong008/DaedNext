@@ -248,7 +248,16 @@ function parseCacheDurationDirective(setting: string, value: string): number {
   throw new Error(`${setting} must be a whole number of seconds between 0 and ${MAX_DNS_CACHE_SECONDS}`)
 }
 
-type DNSRemainder = Pick<DNSConfig, 'ipPreference' | 'bootstrap' | 'cacheTtl' | 'staleRetention' | 'others'>
+type DNSRemainder = Pick<
+  DNSConfig,
+  'ipPreference' | 'bootstrap' | 'cacheSize' | 'cacheTtl' | 'staleRetention' | 'others'
+>
+
+export function validCacheSize(raw: string) {
+  return DECIMAL_SECONDS_RE.test(raw) && (Number(raw) === 0 || (Number(raw) >= 256 && Number(raw) <= 262144))
+}
+
+export class InvalidCacheSize extends Error {}
 
 export class InvalidBootstrapDirective extends Error {
   constructor(readonly reason: 'bootstrapInvalid' | 'bootstrapQuoteIPv6') {
@@ -274,7 +283,11 @@ function parseDNSRemainder(source: string): DNSRemainder {
     if (token === '}') depth--
     if (
       depth !== 0 ||
-      (token !== 'cache_ttl' && token !== 'stale_retention' && token !== 'bootstrap' && token !== 'ipversion_prefer')
+      (token !== 'cache_size' &&
+        token !== 'cache_ttl' &&
+        token !== 'stale_retention' &&
+        token !== 'bootstrap' &&
+        token !== 'ipversion_prefer')
     )
       continue
 
@@ -282,7 +295,12 @@ function parseDNSRemainder(source: string): DNSRemainder {
     const start = tokens[index].index
     index += 2
     const value = tokens[index]
-    if (token === 'ipversion_prefer') {
+    if (token === 'cache_size') {
+      const raw = value?.[0].replace(QUOTED_VALUE_RE, '$2')
+      if (parsed.cacheSize !== undefined || !raw || !validCacheSize(raw))
+        throw new InvalidCacheSize('Expected a single cache_size of 0 or 256–262144')
+      parsed.cacheSize = Number(raw)
+    } else if (token === 'ipversion_prefer') {
       const raw = value?.[0].replace(QUOTED_VALUE_RE, '$2')
       if (parsed.ipPreference !== undefined || (raw !== '0' && raw !== '4' && raw !== '6'))
         throw new Error('Invalid ipversion_prefer')
@@ -432,6 +450,7 @@ export function generateDNSConfig(config: DNSConfig): string {
   if (config.bootstrap?.trim()) {
     result += `bootstrap: '${config.bootstrap.trim()}'\n`
   }
+  if (config.cacheSize !== undefined) result += `cache_size: ${config.cacheSize}\n`
   if (config.cacheTtl !== undefined) {
     result += `cache_ttl: ${config.cacheTtl}\n`
   }

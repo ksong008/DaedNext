@@ -12,19 +12,20 @@ import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Input } from '~/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { DEFAULT_DNS_BOOTSTRAP } from '~/constants/dns'
+import { CacheCapacity } from './CacheCapacity'
+
 import {
   createDNSFormDocument,
   editDNSFormDocumentCode,
   updateDNSFormDocumentFromCode,
   updateDNSFormDocumentFromSimple,
 } from './document'
-
 import { DomainCache, RetainedContent } from './DomainCache'
 import { ttlIssue } from './domainTTL'
 import { defaultECS, ecsIssue, ecsNeedsBootstrap, withProxyProbe } from './ecs'
 import { selectStyle } from './ECSModeField'
 import { ECSSection } from './ECSSection'
-import { parseCacheDurationInput } from './parser'
+import { parseCacheDurationInput, validCacheSize } from './parser'
 import { ResolverList } from './ResolverList'
 import { aliasNames, changeDnsNames, resolverIssue } from './resolvers'
 import { RoutingList } from './RoutingList'
@@ -68,12 +69,15 @@ export function DNSForm({
   const bootstrap = parsedConfig.bootstrap?.trim()
   const invalidBootstrap = Boolean(bootstrap && !isBootstrapAddress(bootstrap))
   const [invalidCacheInput, setInvalidCacheInput] = useState<Partial<Record<CacheDurationField, string>>>({})
+  const [customSize, setCustomSize] = useState<string>()
+  const invalidSize = customSize !== undefined && (!validCacheSize(customSize) || Number(customSize) === 0)
   const invalidCacheDuration =
     invalidCacheInput.cacheTtl !== undefined || invalidCacheInput.staleRetention !== undefined
 
   const ttlRows = parsedConfig.domainTTLs ?? []
   const invalidSimpleInput =
     ttlRows.some((row) => ttlIssue(ttlRows, row)) ||
+    invalidSize ||
     invalidCacheDuration ||
     invalidBootstrap ||
     !!ecsIssue(parsedConfig)
@@ -134,6 +138,7 @@ export function DNSForm({
         setModeError(synchronized.error)
         return
       }
+      setCustomSize(undefined)
       setGroupsOpen(synchronized.document.parsed.resolvers.length > 0)
       setResponsesOpen(synchronized.document.parsed.responseRules.length > 0)
       setDocument(synchronized.document)
@@ -291,6 +296,16 @@ export function DNSForm({
                 {ttlRows.length > 0 && t('dnsConfig.ttlCount', { total: ttlRows.length })}
               </span>
             </summary>
+            <CacheCapacity
+              value={parsedConfig.cacheSize}
+              custom={customSize}
+              invalid={invalidSize}
+              onChange={(size, custom) => {
+                setCustomSize(custom)
+                if (custom === undefined || (validCacheSize(custom) && Number(custom) !== 0))
+                  setParsedConfig({ ...parsedConfig, cacheSize: size })
+              }}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 label={t('dnsConfig.cacheTtl')}

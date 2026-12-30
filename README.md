@@ -120,8 +120,17 @@ prefix limit and /0 privacy request. Automatic masks default to /24 and /56.
 ### DNS Cache Settings
 
 Open **DNS**, edit the selected DNS configuration, and choose **Simple Mode**.
-The two cache settings are above the upstream server list.
+Expand **Cache and stale answers** to change the selected profile.
 
+The overview shows the running profile’s DNS metrics alongside system metrics.
+Both use the same live stream, updated about once a second while the overview
+is visible. Cache hit rate counts only first lookups of eligible requests.
+Evictions include entry and byte limits. Upstream requests include retries.
+
+- **Response cache limit** (`cache_size`) follows the performance profile by
+  default. Select a preset or enter 256–262144 entries. Record types and ECS
+  prefixes use separate entries. Each slot contributes 1 KiB to the byte
+  budget. Large answers may cause evictions before the entry limit is reached.
 - **Positive cache TTL (seconds)** (`cache_ttl`) sets the cache lifetime for
   positive answers. The default `0` follows the upstream TTL. Per-domain TTL
   settings take precedence.

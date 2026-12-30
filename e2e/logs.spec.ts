@@ -31,6 +31,7 @@ declare global {
     testFeed: {
       log: (id: number) => void
       runtime: (sequence: number) => void
+      delta: (sequence: number, available?: boolean) => void
       fallback: () => void
       reset: () => void
       read: () => {
@@ -46,6 +47,41 @@ declare global {
 
 test.describe('synthetic streams', () => {
   test.use({ site: 'feed', locale: 'en-US' })
+  test('DNS shares the overview stream and pauses while hidden', async ({ page }) => {
+    const state = () => page.evaluate(() => window.testFeed.read())
+    const setVisible = (visible: boolean) =>
+      page.evaluate((show) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: show ? 'visible' : 'hidden' })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, visible)
+    await page.goto('/?overview')
+    await expect.poll(state).toMatchObject({ runtime: 1, reads: 0 })
+    const values = page.locator('.overview-dns .overview-metric > div')
+    await page.evaluate(() => window.testFeed.runtime(0))
+    await expect(values).toHaveText(['—', /0\s*\/ 262,144/, '0', '0'])
+    await page.evaluate(() => window.testFeed.delta(262144))
+    await expect(values).toHaveText([/100\s*%/, /262,144\s*\/ 262,144/, '0', '262,144'])
+    await setVisible(false)
+    await expect.poll(state).toMatchObject({ runtime: 0, reads: 0 })
+    await setVisible(true)
+    await expect.poll(state).toMatchObject({ runtime: 1, max: 1 })
+    await page.evaluate(() => window.testFeed.runtime(2))
+    await expect(values.last()).toHaveText('2')
+    await page.evaluate(() => window.testFeed.fallback())
+    await expect(values.last()).toHaveText(/^9\d\d$/)
+    await setVisible(false)
+    await expect.poll(state).toMatchObject({ runtime: 0 })
+    const paused = (await state()).reads
+    await page.waitForTimeout(1200)
+    expect((await state()).reads).toBe(paused)
+    await setVisible(true)
+    await expect.poll(state).toMatchObject({ runtime: 1, max: 1 })
+    await page.evaluate(() => window.testFeed.runtime(1000))
+    await expect(values.last()).toHaveText('1,000')
+    await page.evaluate(() => window.testFeed.delta(1001, false))
+    await expect(values).toHaveText(['—', '—', '—', '—'])
+  })
+
   test('deduplicate, recover live traffic, filter and clear logs', async ({ page }) => {
     // Structured log views display the event field. Plain views display the message.
     const supportsHistory = 'pause' in en.logs

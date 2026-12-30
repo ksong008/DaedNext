@@ -164,3 +164,20 @@ describe('bootstrap directive', () => {
     expect(parseDNSConfig(generateDNSConfig({ ...config, bootstrap: '' })).bootstrap).toBeUndefined()
   })
 })
+
+describe('dNS response capacity', () => {
+  it('preserves automatic sizing and limits without rewriting other directives', () => {
+    const base = 'cache_ttl: 3600\nstale_retention: 30\n# cache_size: 77\n'
+    const config = parseDNSConfig(base)
+    expect(config.cacheSize).toBeUndefined()
+    for (const size of [0, 256, 8192, 16385, 262144]) {
+      const text = generateDNSConfig({ ...config, cacheSize: size })
+      expect(parseDNSConfig(text)).toMatchObject({ cacheSize: size, cacheTtl: 3600, staleRetention: 30 })
+      expect(generateDNSConfig({ ...parseDNSConfig(text), cacheSize: undefined })).toEqual(generateDNSConfig(config))
+    }
+  })
+  it('rejects ambiguous or invalid entry counts', () => {
+    for (const raw of ['-1', '255', '262145', '1s', '512.0', '0x400', '0\ncache_size: 256'])
+      expect(() => parseDNSConfig(`cache_size: ${raw}`)).toThrow()
+  })
+})
