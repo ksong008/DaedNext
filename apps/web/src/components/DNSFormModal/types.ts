@@ -1,3 +1,4 @@
+import type { DomainTTL } from './domainTTL'
 import type { ECSMode, ECSSettings } from './ecs'
 export interface Upstream {
   ecs?: ECSMode
@@ -34,6 +35,10 @@ export interface DNSPreservedLines {
 
 export interface DNSConfig {
   ecs?: ECSSettings
+  ipPreference?: '0' | '4' | '6'
+  domainTTLs?: DomainTTL[]
+  domainTTLComments?: string[]
+  rawDomainTTLs?: boolean
   bootstrap?: string
   cacheTtl?: number
   staleRetention?: number
