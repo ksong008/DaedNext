@@ -5,6 +5,7 @@ import { TooltipProvider } from '~/components/ui/tooltip'
 import { APIClientProvider } from '~/contexts'
 import { i18n, i18nInit } from '~/i18n'
 import { LogResource } from '~/pages/Orchestrate/Logs'
+import { TrafficOverviewIsland } from '~/pages/Orchestrate/TrafficOverviewIsland'
 import { endpointURLAtom, tokenAtom } from '~/store'
 import '~/index.css'
 import '~/console.css'
@@ -22,6 +23,14 @@ const entry = (id, message = `sample-${id}`) => ({
 const runtime = (n) => ({
   sequence: n,
   activeConnections: n,
+  dnsCache: {
+    entries: n,
+    entryLimit: 262144,
+    firstHits: n,
+    firstMisses: 0,
+    capacityEvictions: 0,
+    upstreamExchanges: n,
+  },
   updatedAt: new Date().toISOString(),
   uploadRate: '0',
   downloadRate: '0',
@@ -106,6 +115,11 @@ window.testFeed = {
   runtime(n) {
     send('runtime', 'runtime.overview', runtime(n))
   },
+  delta(n, available = true) {
+    const frame = runtime(n)
+    if (!available) frame.dnsCache = null
+    send('runtime', 'runtime.overview.delta', frame)
+  },
   fallback() {
     send('runtime', 'runtime.error', {})
   },
@@ -126,10 +140,16 @@ async function mount() {
     <QueryClientProvider client={query}>
       <APIClientProvider client={client}>
         <TooltipProvider>
-          <Traffic />
-          <div style={{ height: 700 }}>
-            <LogResource nodes={[]} subscriptionNodes={[]} subscriptions={[]} />
-          </div>
+          {location.search === '?overview' ? (
+            <TrafficOverviewIsland configStatus="aligned" />
+          ) : (
+            <>
+              <Traffic />
+              <div style={{ height: 700 }}>
+                <LogResource nodes={[]} subscriptionNodes={[]} subscriptions={[]} />
+              </div>
+            </>
+          )}
         </TooltipProvider>
       </APIClientProvider>
     </QueryClientProvider>,

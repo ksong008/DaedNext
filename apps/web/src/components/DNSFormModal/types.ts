@@ -40,6 +40,7 @@ export interface DNSConfig {
   domainTTLComments?: string[]
   rawDomainTTLs?: boolean
   bootstrap?: string
+  cacheSize?: number
   cacheTtl?: number
   staleRetention?: number
   upstreams: Upstream[]

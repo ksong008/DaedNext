@@ -72,6 +72,7 @@ See \`docs/dns-policies.md\` in DaeNext for GeoIP and resolver group examples.
 Contains:
 - \`bootstrap\` resolves DNS server names for upstreams, downloads and proxy nodes.
 - \`ipversion_prefer\` sets the internal address preference and preserves client A and AAAA answers.
+- \`cache_size\` sets the response cache entry limit (256–262144). Omit it or use 0 to follow the performance profile.
 - \`cache_ttl\`, \`max_ttl\`, \`prefetch\` and \`stale_retention\` control positive answer caching.
 - \`hosts\` and \`views\` define static answers and client-specific policies.
 - \`fixed_domain_ttl\`: Set fixed TTL for specific domains

@@ -46,6 +46,34 @@ for (const [locale, strings] of locales) {
       await expect(panel.getByRole('status')).toContainText(strings.latency.completed)
       await checkWidth(page)
     })
+    test('shows DNS metrics alongside system metrics only on the overview', async ({ page }) => {
+      await page.goto('/#/')
+      const dns = page.locator('.overview-dns .overview-metric')
+      const labels = strings.trafficOverview
+      await expect(dns.locator('p')).toHaveText([
+        labels.dnsHitRate,
+        labels.dnsEntries,
+        labels.dnsEvictions,
+        labels.dnsUpstream,
+      ])
+      await expect(dns.locator('div')).toHaveText([/75\.1\s*%/, /412\s*\/ 16,384/, '18', '1,253'])
+      for (const width of [1366, 1024, 768, 640, 390, 320]) {
+        await page.setViewportSize({ width, height: 860 })
+        await checkWidth(page)
+        const boxes = await dns.evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { x, y } = node.getBoundingClientRect()
+            const title = node.querySelector('p')!
+            return { x, y, overflow: node.scrollWidth > node.clientWidth || title.scrollWidth > title.clientWidth + 1 }
+          }),
+        )
+        expect(boxes.every((box) => !box.overflow)).toBe(true)
+        expect(new Set(boxes.map((box) => box.x)).size).toBe(width >= 1024 ? 1 : width >= 640 ? 4 : 2)
+        expect(new Set(boxes.map((box) => box.y)).size).toBe(width >= 1024 ? 4 : width >= 640 ? 1 : 2)
+      }
+      await page.goto('/#/?panel=dns')
+      await expect(dns).toHaveCount(0)
+    })
     test('overview-width-768', async ({ page }) => {
       await page.setViewportSize({ width: 768, height: 860 })
       await page.emulateMedia({ colorScheme: 'dark' })

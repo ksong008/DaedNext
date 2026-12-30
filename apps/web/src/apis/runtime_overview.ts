@@ -1,6 +1,7 @@
 import type { RuntimeOverviewRuntimeState, RuntimeRevisionReport, TrafficOverviewQueryData } from './types'
 
 export interface RuntimeOverviewAPI {
+  dnsCache?: TrafficOverviewQueryData['dnsCache']
   updatedAt: string
   uploadRate: string
   downloadRate: string
@@ -170,6 +171,7 @@ export function adaptRuntimeOverview(data: RuntimeOverviewAPI): TrafficOverviewQ
     rssBytes: data.rssBytes || '0',
     heapLiveBytes: data.heapLiveBytes || '0',
     goroutines: data.goroutines ?? 0,
+    dnsCache: data.dnsCache,
     runtime: data.runtime,
     runtimeRevision: data.runtimeRevision,
     trafficAvailable: data.trafficAvailable ?? true,
@@ -214,6 +216,7 @@ export function mergeRuntimeOverviewDelta(
     rssBytes: delta.rssBytes || previousData.rssBytes || '0',
     heapLiveBytes: delta.heapLiveBytes || previousData.heapLiveBytes || '0',
     goroutines: delta.goroutines ?? previousData.goroutines ?? 0,
+    dnsCache: delta.dnsCache === undefined ? previousData.dnsCache : delta.dnsCache,
     runtime: delta.runtime ?? previousData.runtime,
     runtimeRevision: delta.runtimeRevision ?? previousData.runtimeRevision,
     trafficAvailable: delta.trafficAvailable ?? previousData.trafficAvailable,

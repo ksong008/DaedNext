@@ -599,7 +599,17 @@ export interface RuntimeRevisionReport {
   error?: string
 }
 
+export interface DNSCacheOverview {
+  entries: number
+  entryLimit: number
+  firstHits: number
+  firstMisses: number
+  capacityEvictions: number
+  upstreamExchanges: number
+}
+
 export interface TrafficOverviewQueryData {
+  dnsCache?: DNSCacheOverview | null
   updatedAt: string
   uploadRate: number
   downloadRate: number

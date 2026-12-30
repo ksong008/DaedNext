@@ -80,6 +80,12 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .overview-dns .overview-metric:nth-last-child(2) {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
 .workspace-panel .resource-section {
   min-height: 24rem;
 }
