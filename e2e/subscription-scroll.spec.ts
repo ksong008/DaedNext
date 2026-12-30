@@ -65,9 +65,14 @@ test('collapsing during the opening animation cancels the pending scroll', async
   await trigger.evaluate((button) => button.scrollIntoView({ block: 'end' }))
   const position = () => last.evaluate((card) => [scrollY, card.parentElement!.scrollTop])
   const before = await position()
-  await trigger.evaluate((button) => button.click())
+  const clickTrigger = () =>
+    trigger.evaluate((button) => {
+      if (!(button instanceof HTMLButtonElement)) throw new Error('Expected an accordion button')
+      button.click()
+    })
+  await clickTrigger()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-  await trigger.evaluate((button) => button.click())
+  await clickTrigger()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(last.locator('[data-rfd-draggable-id]').first()).toHaveCount(0)
   expect(await position()).toEqual(before)
