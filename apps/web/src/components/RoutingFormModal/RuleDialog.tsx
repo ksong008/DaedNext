@@ -158,9 +158,6 @@ function MatchFields({ condition, onChange }: { condition: Condition; onChange: 
           </div>
         </div>
       ))}
-      {matches.some((m) => m.kind === 'geosite' && m.value.includes('@!')) && (
-        <p className="text-xs text-muted-foreground">{t('routeEditor.geoTag')}</p>
-      )}
       {nextKind && (
         <Button size="sm" variant="outline" onClick={() => replace([...matches, { kind: nextKind, value: '' }])}>
           <Plus />
