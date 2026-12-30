@@ -36,13 +36,18 @@ dns {
 `)
     expect(parsed.cacheTtl).toBe(300)
     expect(parsed.staleRetention).toBe(30)
-    expect(parsed.others).toContain('cache_ttl: 10')
+    expect(parsed.domainTTLs?.map(({ domain, seconds }) => [domain, seconds])).toEqual([
+      ['cache_ttl', '10'],
+      ['example.org', '0'],
+    ])
     expect(parsed.others).toContain('# keep cache note')
 
     const text = generateDNSConfig({ ...parsed, cacheTtl: 600, staleRetention: 0 })
     expect(text).toContain('cache_ttl: 600')
     expect(text).toContain('stale_retention: 0')
-    expect(parseDNSConfig(text)).toEqual({ ...parsed, cacheTtl: 600, staleRetention: 0 })
+    const again = parseDNSConfig(text)
+    expect(again).toMatchObject({ cacheTtl: 600, staleRetention: 0, others: parsed.others })
+    expect(generateDNSConfig(again)).toBe(text)
 
     const cleared = generateDNSConfig({ ...parsed, cacheTtl: undefined, staleRetention: undefined })
     expect(parseDNSConfig(cleared).cacheTtl).toBeUndefined()

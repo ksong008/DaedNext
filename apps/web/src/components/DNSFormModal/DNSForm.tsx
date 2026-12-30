@@ -3,14 +3,13 @@ import type { DNSConfig } from './types'
 import type { DNSFormValues } from './validation'
 import { AlertCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-
 import { useTranslation } from 'react-i18next'
 import { useConfigsQuery } from '~/apis'
 import { DaeEditor } from '~/components/DaeEditor'
+
 import { FallbackResolverWarning } from '~/components/FallbackResolverWarning'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Input } from '~/components/ui/input'
-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { DEFAULT_DNS_BOOTSTRAP } from '~/constants/dns'
 import {
@@ -19,7 +18,11 @@ import {
   updateDNSFormDocumentFromCode,
   updateDNSFormDocumentFromSimple,
 } from './document'
+
+import { DomainCache, RetainedContent } from './DomainCache'
+import { ttlIssue } from './domainTTL'
 import { defaultECS, ecsIssue, ecsNeedsBootstrap } from './ecs'
+import { selectStyle } from './ECSModeField'
 import { ECSSection } from './ECSSection'
 import { parseCacheDurationInput } from './parser'
 import { ResolverList } from './ResolverList'
@@ -68,7 +71,12 @@ export function DNSForm({
   const invalidCacheDuration =
     invalidCacheInput.cacheTtl !== undefined || invalidCacheInput.staleRetention !== undefined
 
-  const invalidSimpleInput = invalidCacheDuration || invalidBootstrap || !!ecsIssue(parsedConfig)
+  const ttlRows = parsedConfig.domainTTLs ?? []
+  const invalidSimpleInput =
+    ttlRows.some((row) => ttlIssue(ttlRows, row)) ||
+    invalidCacheDuration ||
+    invalidBootstrap ||
+    !!ecsIssue(parsedConfig)
   const invalidResolver = parsedConfig.resolvers.some((group) => resolverIssue(parsedConfig, group))
   const resolverNames = [...parsedConfig.resolvers.map((group) => group.name), ...aliasNames(parsedConfig)].filter(
     Boolean,
@@ -167,14 +175,7 @@ export function DNSForm({
         </TabsList>
 
         <TabsContent value="simple" className="space-y-5 pt-2">
-          {(parsedConfig.others || parsedConfig.preserved.resolver.length > 0) && (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>{t('dnsConfig.unparsedTitle')}</AlertTitle>
-              <AlertDescription>{t('dnsConfig.unparsedDesc')}</AlertDescription>
-            </Alert>
-          )}
-
+          <RetainedContent config={parsedConfig} />
           <section className="space-y-3">
             <UpstreamList
               ecs={ecs}
@@ -201,6 +202,26 @@ export function DNSForm({
                     : undefined
               }
             />
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">{t('dnsConfig.preference')}</span>
+              <select
+                aria-label={t('dnsConfig.preference')}
+                className={selectStyle}
+                value={parsedConfig.ipPreference ?? ''}
+                onChange={(event) =>
+                  setParsedConfig({
+                    ...parsedConfig,
+                    ipPreference: (event.target.value || undefined) as DNSConfig['ipPreference'],
+                  })
+                }
+              >
+                <option value="">{t('dnsConfig.ipDefault')}</option>
+                <option value="0">{t('dnsConfig.ipNeutral')}</option>
+                <option value="4">{t('dnsConfig.ipv4First')}</option>
+                <option value="6">{t('dnsConfig.ipv6First')}</option>
+              </select>
+              <span className="block text-xs text-muted-foreground">{t('dnsConfig.preferenceHelp')}</span>
+            </label>
           </section>
           <details
             className="space-y-3 border-t pt-3"
@@ -265,6 +286,7 @@ export function DNSForm({
                   ttl: parsedConfig.cacheTtl ?? 0,
                   stale: parsedConfig.staleRetention ?? 0,
                 })}
+                {ttlRows.length > 0 && t('dnsConfig.ttlCount', { total: ttlRows.length })}
               </span>
             </summary>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -289,6 +311,10 @@ export function DNSForm({
                 error={invalidCacheInput.staleRetention !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
               />
             </div>
+            <DomainCache
+              config={parsedConfig}
+              onChange={(domainTTLs) => setParsedConfig({ ...parsedConfig, domainTTLs })}
+            />
           </details>
         </TabsContent>
         <TabsContent value="code" className="flex flex-col gap-1 pt-2">
