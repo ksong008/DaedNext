@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// One domain() can combine different match kinds as alternatives.
+// Alternatives must belong to the same routing function.
 export const kinds = {
   geosite: ['domain', 'geosite', 'youtube, boc@!cn, category-ai-!cn'],
   domain: ['domain', '', 'example.org'],
@@ -39,7 +39,9 @@ export function conditionOf(matches: Match[], not: boolean): Condition {
   return alternatives.length ? { ...first, not, alternatives } : { ...first, not }
 }
 
-export const domainKinds = kindNames.filter((kind) => kinds[kind][0] === 'domain')
+export function compatibleKinds(kind: Kind) {
+  return kindNames.filter((other) => kinds[other][0] === kinds[kind][0])
+}
 
 export interface Rule {
   conditions: Condition[]
@@ -94,8 +96,8 @@ export function validMatch({ kind, value }: Match) {
 }
 
 export function validCondition(condition: Condition) {
-  const matches = matchesOf(condition)
-  return matches.every((m) => validMatch(m) && (matches.length === 1 || domainKinds.includes(m.kind)))
+  const fn = kinds[condition.kind][0]
+  return matchesOf(condition).every((m) => kinds[m.kind][0] === fn && validMatch(m))
 }
 
 const callPattern = /^(!\s*)?([a-z0-9]+)\s*\(([^()]*)\)$/

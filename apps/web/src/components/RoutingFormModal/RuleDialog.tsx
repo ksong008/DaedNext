@@ -11,8 +11,8 @@ import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import {
+  compatibleKinds,
   conditionOf,
-  domainKinds,
   kindNames,
   kinds,
   literal,
@@ -107,6 +107,13 @@ function MatchFields({ condition, onChange }: { condition: Condition; onChange: 
   const { t } = useTranslation()
   const matches = matchesOf(condition)
   const mixed = matches.length > 1
+  const choices = compatibleKinds(condition.kind)
+  const nextKind =
+    kinds[condition.kind][0] === 'domain'
+      ? condition.kind === 'keyword'
+        ? 'suffix'
+        : 'keyword'
+      : choices.find((kind) => kind !== matches.at(-1)?.kind)
   const replace = (next: Match[]) => onChange(conditionOf(next, condition.not))
   const edit = (index: number, patch: Partial<Match>) =>
     replace(matches.map((m, i) => (i === index ? { ...m, ...patch } : m)))
@@ -122,7 +129,7 @@ function MatchFields({ condition, onChange }: { condition: Condition; onChange: 
                 value={m.kind}
                 onChange={(key) => edit(index, { kind: key as Kind })}
               >
-                {(mixed ? domainKinds : kindNames).map((k) => (
+                {(mixed ? choices : kindNames).map((k) => (
                   <option key={k} value={k}>
                     {t(`routeEditor.types.${k}`)}
                   </option>
@@ -154,14 +161,8 @@ function MatchFields({ condition, onChange }: { condition: Condition; onChange: 
       {matches.some((m) => m.kind === 'geosite' && m.value.includes('@!')) && (
         <p className="text-xs text-muted-foreground">{t('routeEditor.geoTag')}</p>
       )}
-      {domainKinds.includes(condition.kind) && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            replace([...matches, { kind: condition.kind === 'keyword' ? 'suffix' : 'keyword', value: '' }])
-          }
-        >
+      {nextKind && (
+        <Button size="sm" variant="outline" onClick={() => replace([...matches, { kind: nextKind, value: '' }])}>
           <Plus />
           {t('routeEditor.addAlternative')}
         </Button>

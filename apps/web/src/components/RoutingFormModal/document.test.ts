@@ -207,3 +207,26 @@ describe('simple routing round trips', () => {
     expect(destination('must_rules', true)).toEqual({ name: 'rules', must: true, special: false })
   })
 })
+
+describe('mixed IP alternatives', () => {
+  it.each([
+    "dip(224.0.0.0/3, 'ff00::/8', geoip:private) -> direct",
+    "!sip(geoip:private, 'fd00::/8', 192.0.2.1, geoip:cn) && dport(443) -> must_proxy",
+    "# dip(geoip:private, 'ff00::/8', geoip:cn) -> direct # keep",
+  ])('edits a single call with both addresses and GeoIP: %s', (text) => {
+    const [row] = parseDocument(text)
+    expect(row.rule).toBeDefined()
+    const rule = row.rule!
+    expect(renderCondition(rule.conditions[0])).toBe(text.replace(/^# /, '').split(/ && | -> /)[0])
+    expect(writeRule({ ...rule, target: 'block' }, row)).toBe(text.replace(/-> \w+/, '-> block'))
+    const added = changeDocument(parseDocument(fallback), { type: 'add', rule })
+    expect(parseDocument(added)[0].rule).toEqual(rule)
+  })
+  it('rejects incompatible selectors and invalid address lists', () => {
+    const condition = { kind: 'dip', value: '224.0.0.0/3', not: false } as const
+    expect(validCondition({ ...condition, alternatives: [{ kind: 'sourceGeoip', value: 'cn' }] })).toBe(false)
+    expect(validCondition({ ...condition, alternatives: [{ kind: 'suffix', value: 'test' }] })).toBe(false)
+    expect(parseCondition("dip('ff00::/129', geoip:private)")).toBeUndefined()
+    expect(parseCondition('dip(192.0.2.1, geosite:cn)')).toBeUndefined()
+  })
+})
