@@ -1,3 +1,4 @@
+import type { ECSMode } from './ecs'
 import type { InlineProps } from './ECSModeField'
 import type { Targets } from './RuleTarget'
 import type { RoutingRule } from './types'
@@ -12,7 +13,7 @@ import { RuleTarget } from './RuleTarget'
 interface Props extends Targets {
   rules: RoutingRule[]
   ecs?: InlineProps
-  onChange: (rules: RoutingRule[]) => void
+  onChange: (rules: RoutingRule[], selection?: ECSMode) => void
 }
 
 const requestSuggestions = ['qtype(A)', 'qtype(AAAA)', 'qtype(a,aaaa)', 'qname(geosite:youtube)']
@@ -39,7 +40,10 @@ export function RoutingList({ rules, ecs, onChange, ...targets }: Props) {
     onChange(next)
   }
   function update(rule: RoutingRule, patch: Partial<RoutingRule>) {
-    onChange(rules.map((r) => (r.id === rule.id ? { ...r, ...patch } : r)))
+    onChange(
+      rules.map((r) => (r.id === rule.id ? { ...r, ...patch } : r)),
+      patch.ecs,
+    )
   }
   function move(rule: RoutingRule, index: number) {
     const next = [...rules]

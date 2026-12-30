@@ -39,6 +39,14 @@ export function defaultECS(): ECSSettings {
   }
 }
 
+// Only an explicit selection in the simple editor may add a third-party endpoint.
+export function withProxyProbe(config: DNSConfig, selection?: ECSMode): DNSConfig {
+  const { ecs } = config
+  if (!ecs?.enabled || ecs.proxy_probe.trim() || (selection?.mode !== 'proxy_group' && selection?.mode !== 'node'))
+    return config
+  return { ...config, ecs: { ...ecs, proxy_probe: 'https://icanhazip.com/' } }
+}
+
 const ROUTE = /^route\(\s*([\w.-]+)\s*,\s*ecs\s*:\s*(['"])([^'"]+)\2\s*\)$/
 const REFERENCE = /^(proxy_group|node):(.+)$/
 const BAD_NAME = /[@#'\\"(),/]/u

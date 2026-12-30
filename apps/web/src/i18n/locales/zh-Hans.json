@@ -1079,7 +1079,7 @@
     "tip": "在任意位置按 ? 键显示此对话框"
   },
   "dnsConfig": {
-    "probePath": "指定代理组或节点时，HTTPS 探测走该出口，不按探测域名重新分流。自动模式跟随 DNS 上游出口。",
+    "probePath": "选择代理组或节点时，留空的地址会自动填入 icanhazip.com，可自行修改。HTTPS 探测走指定出口，自动模式跟随 DNS 上游出口。",
     "ttlBadSeconds": "请填写有效的整数秒数。",
     "ttlDuplicate": "域名重复，请检查大小写及末尾的点。",
     "ttlBadDomain": "请填写完整域名，不含协议和路径。",

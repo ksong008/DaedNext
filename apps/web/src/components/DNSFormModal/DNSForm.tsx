@@ -1,4 +1,4 @@
-import type { ECSReferences } from './ecs'
+import type { ECSMode, ECSReferences } from './ecs'
 import type { DNSConfig } from './types'
 import type { DNSFormValues } from './validation'
 import { AlertCircle } from 'lucide-react'
@@ -21,7 +21,7 @@ import {
 
 import { DomainCache, RetainedContent } from './DomainCache'
 import { ttlIssue } from './domainTTL'
-import { defaultECS, ecsIssue, ecsNeedsBootstrap } from './ecs'
+import { defaultECS, ecsIssue, ecsNeedsBootstrap, withProxyProbe } from './ecs'
 import { selectStyle } from './ECSModeField'
 import { ECSSection } from './ECSSection'
 import { parseCacheDurationInput } from './parser'
@@ -82,8 +82,8 @@ export function DNSForm({
     Boolean,
   )
 
-  const setParsedConfig = (parsed: DNSConfig) => {
-    setDocument(updateDNSFormDocumentFromSimple(parsed))
+  const setParsedConfig = (parsed: DNSConfig, selection?: ECSMode) => {
+    setDocument(updateDNSFormDocumentFromSimple(withProxyProbe(parsed, selection)))
     setModeError(null)
     onFieldChange?.('text')
   }
@@ -180,7 +180,9 @@ export function DNSForm({
             <UpstreamList
               ecs={ecs}
               upstreams={parsedConfig.upstreams}
-              onChange={(upstreams) => setParsedConfig(changeDnsNames(parsedConfig, { upstreams }))}
+              onChange={(upstreams, selection) =>
+                setParsedConfig(changeDnsNames(parsedConfig, { upstreams }), selection)
+              }
             />
             <FallbackResolverWarning resolver={fallback} dns={parsedConfig.upstreams} />
             <Input
@@ -253,7 +255,7 @@ export function DNSForm({
               ecs={ecs}
               upstreams={parsedConfig.upstreams}
               resolvers={resolverNames}
-              onChange={(requestRules) => setParsedConfig({ ...parsedConfig, requestRules })}
+              onChange={(requestRules, selection) => setParsedConfig({ ...parsedConfig, requestRules }, selection)}
             />
           </section>
           <details
