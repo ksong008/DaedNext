@@ -242,7 +242,7 @@ export const DAE_COMPLETION_ITEMS: DaeCompletionItem[] = [
     label: 'tcp_check_http_status',
     kind: 'property',
     detail: 'Expected HTTP status codes',
-    documentation: 'Comma-separated codes. Defaults to 2xx. A generate_N path requires N.',
+    documentation: 'Comma-separated codes. Defaults to 200-499. A generate_N path requires N.',
     insertText: "tcp_check_http_status: '200,204'",
   },
   {

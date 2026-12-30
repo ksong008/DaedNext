@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { NodeLatencyProbeResult } from '~/apis/types'
+import type { LatencyFamily, NodeLatencyJob, NodeLatencyProbeResult } from '~/apis/types'
 export interface NodeProtocolParts {
   protocol?: string
   transport?: string
@@ -53,16 +53,18 @@ export function formatNodeLatencyCardLabel(
     return unavailableLabel
   }
   if (result.alive !== false && typeof result.latencyMs === 'number' && Number.isFinite(result.latencyMs)) {
-    return latencyValue(result.latencyMs, result.rankFamily)
+    const row = currentFamilies(result).find(
+      (r) => r.status === 'ok' && r.alive && (!result.rankFamily || r.family === result.rankFamily),
+    )
+    return latencyValue(result.latencyMs, result.rankFamily) + httpSuffix(row)
   }
   if (result.expiredLatency) {
     const { ms, family } = result.expiredLatency
     return `${latencyValue(ms, family)} · ${t?.('latency.stale') ?? 'Expired'}`
   }
   if (result.needsRetest) return t?.('latency.retest') ?? unavailableLabel
-  const status = failureStatus(result)
-  if (status === 'timeout') return t?.('latency.timeout') ?? failLabel
-  if (status === 'failed') return failLabel
+  const failed = preferredFailure(result)
+  if (failed) return t ? familyReason(failed, t) : failLabel
   if (result.message && result.message !== 'no latency result') {
     return failLabel
   }
@@ -80,9 +82,50 @@ export function getNodeLatencyCardTone(result: NodeLatencyCardResult | undefined
   return 'failure'
 }
 
-function failureStatus(result: NodeLatencyCardResult) {
-  const rows = result.familyResults?.filter((r) => r.probeType === 'tcp' && r.testedAt === result.testedAt)
-  return rows?.find((r) => r.status === 'timeout')?.status ?? rows?.find((r) => r.status === 'failed')?.status
+export function currentFamilies(result: NodeLatencyCardResult) {
+  return result.needsRetest
+    ? []
+    : (result.familyResults?.filter((r) => r.probeType === 'tcp' && r.testedAt === result.testedAt) ?? [])
+}
+
+// Use the same family preference as the probe. A missing address is not a failed attempt.
+function preferredFailure(result: NodeLatencyCardResult) {
+  const rows = currentFamilies(result).filter((r) => r.status === 'failed' || r.status === 'timeout')
+  return rows.find((r) => r.family === 'ipv4') ?? rows[0]
+}
+
+function httpSuffix(row?: LatencyFamily) {
+  const code = row?.diagnostic?.httpStatus
+  return code && (code < 200 || code >= 300) ? ` · HTTP ${code}` : ''
+}
+
+export function familyReason(row: LatencyFamily, t: TFunction) {
+  const reason = row.diagnostic?.reason ?? row.error_kind ?? (row.status === 'timeout' ? 'timeout' : 'unknown')
+  const code = row.diagnostic?.httpStatus
+  const label = t(`latency.probe.${reason}`, { defaultValue: t('latency.probe.unknown') })
+  if (reason === 'status' && code) return code >= 500 ? `HTTP ${code}` : `${label} · ${code}`
+  return reason === 'ws' && code ? `${label} · ${code}` : label
+}
+
+export function familyLabel(row: LatencyFamily, t: TFunction) {
+  return row.alive && row.status === 'ok' && row.latencyMs != null
+    ? `${row.latencyMs} ms${httpSuffix(row)}`
+    : row.status === 'not_applicable'
+      ? t('latency.not_applicable')
+      : familyReason(row, t)
+}
+
+export function failureCounts(job: NodeLatencyJob, results: Record<string, NodeLatencyProbeResult>, t: TFunction) {
+  const counts = new Map<string, number>()
+  const add = (reason: string, n = 1) => counts.set(reason, (counts.get(reason) ?? 0) + n)
+  const failed = new Set(job.failedIds)
+  for (const id of failed) {
+    const result = results[id]
+    const family = result && !result.alive && !result.expiredLatency ? preferredFailure(result) : undefined
+    add(family ? familyReason(family, t) : t('latency.probe.unknown'))
+  }
+  if (job.failed > failed.size) add(t('latency.probe.unknown'), job.failed - failed.size)
+  return [...counts].sort((a, b) => b[1] - a[1])
 }
 function latencyValue(ms: number, family?: string) {
   const label = family === 'ipv4' ? ' · IPv4' : family === 'ipv6' ? ' · IPv6' : ''

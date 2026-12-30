@@ -651,6 +651,12 @@ export interface TrafficOverviewQueryData {
 }
 
 export interface LatencyFamily {
+  diagnostic?: {
+    reason?: string | null
+    httpStatus?: number | null
+    elapsedMs?: number | null
+    host?: string | null
+  } | null
   error_kind?:
     | 'timeout'
     | 'dns_error'
