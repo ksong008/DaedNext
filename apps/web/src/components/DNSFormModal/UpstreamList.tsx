@@ -1,11 +1,15 @@
+import type { InlineProps } from './ECSModeField'
 import type { Upstream } from './types'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { ECSOverride } from './ECSModeField'
 
+const ecsTag = /^[\w.-]+$/
 interface Props {
+  ecs: InlineProps
   upstreams: Upstream[]
   onChange: (upstreams: Upstream[]) => void
   label?: string
@@ -17,6 +21,7 @@ interface Props {
 
 export function UpstreamList({
   upstreams,
+  ecs,
   onChange,
   label,
   addLabel,
@@ -63,29 +68,46 @@ export function UpstreamList({
 
       <div className="space-y-2">
         {upstreams.map((upstream) => (
-          <div key={upstream.id} className="flex gap-2 items-start">
-            <div className="w-1/3">
-              <Input
-                placeholder={namePlaceholder || t('dnsConfig.upstreamNamePlaceholder')}
-                value={upstream.name}
-                onChange={(e) => handleChange(upstream.id, 'name', e.target.value)}
-              />
+          <div key={upstream.id} className="min-w-0 space-y-1 rounded-lg border p-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+              <div className="min-w-0">
+                <Input
+                  placeholder={namePlaceholder || t('dnsConfig.upstreamNamePlaceholder')}
+                  aria-label={t('dnsConfig.upstreamNamePlaceholder')}
+                  aria-invalid={
+                    !upstream.name.trim() ||
+                    (upstream.ecs && upstream.ecs.mode !== 'inherit' && !ecsTag.test(upstream.name))
+                  }
+                  value={upstream.name}
+                  onChange={(e) => handleChange(upstream.id, 'name', e.target.value)}
+                />
+              </div>
+              <div className="min-w-0 col-span-2 row-start-2 sm:col-auto sm:row-auto">
+                <Input
+                  placeholder={linkPlaceholder || t('dnsConfig.upstreamLinkPlaceholder')}
+                  aria-label={t('dnsConfig.upstreamLinkPlaceholder')}
+                  aria-invalid={!upstream.link.trim()}
+                  value={upstream.link}
+                  onChange={(e) => handleChange(upstream.id, 'link', e.target.value)}
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:text-destructive"
+                aria-label={t('actions.remove')}
+                onClick={() => handleRemove(upstream.id)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             </div>
-            <div className="flex-1">
-              <Input
-                placeholder={linkPlaceholder || t('dnsConfig.upstreamLinkPlaceholder')}
-                value={upstream.link}
-                onChange={(e) => handleChange(upstream.id, 'link', e.target.value)}
-              />
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-destructive hover:text-destructive"
-              onClick={() => handleRemove(upstream.id)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <ECSOverride
+              {...ecs}
+              allowed={!!upstream.name.trim()}
+              label={upstream.name}
+              value={upstream.ecs}
+              onChange={(value) => onChange(upstreams.map((u) => (u.id === upstream.id ? { ...u, ecs: value } : u)))}
+            />
           </div>
         ))}
         {upstreams.length === 0 && (

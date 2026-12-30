@@ -1,7 +1,8 @@
+import type { ECSReferences } from './ecs'
 import type { DNSConfig } from './types'
 import type { DNSFormValues } from './validation'
 import { AlertCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useTranslation } from 'react-i18next'
 import { useConfigsQuery } from '~/apis'
@@ -9,7 +10,6 @@ import { DaeEditor } from '~/components/DaeEditor'
 import { FallbackResolverWarning } from '~/components/FallbackResolverWarning'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Input } from '~/components/ui/input'
-import { Label } from '~/components/ui/label'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { DEFAULT_DNS_BOOTSTRAP } from '~/constants/dns'
@@ -19,7 +19,7 @@ import {
   updateDNSFormDocumentFromCode,
   updateDNSFormDocumentFromSimple,
 } from './document'
-import { ecsIssue } from './ecs'
+import { defaultECS, ecsIssue, ecsNeedsBootstrap } from './ecs'
 import { ECSSection } from './ECSSection'
 import { parseCacheDurationInput } from './parser'
 import { ResolverList } from './ResolverList'
@@ -31,6 +31,8 @@ import { bootstrapRequired, isBootstrapAddress } from './validation'
 type CacheDurationField = 'cacheTtl' | 'staleRetention'
 
 interface Props {
+  references: ECSReferences | null
+  onInvalid: () => void
   initialName?: string
   initialConfig?: string
   bindGetValues: (fn: () => DNSFormValues | null) => void
@@ -40,6 +42,8 @@ interface Props {
 }
 
 export function DNSForm({
+  references,
+  onInvalid,
   initialName = '',
   initialConfig = '',
   bindGetValues,
@@ -82,21 +86,48 @@ export function DNSForm({
     if (seconds !== null) setParsedConfig({ ...parsedConfig, [field]: seconds })
   }
 
-  // Expose values getter
+  const [groupsOpen, setGroupsOpen] = useState(parsedConfig.resolvers.length > 0)
+  const [responsesOpen, setResponsesOpen] = useState(parsedConfig.responseRules.length > 0)
+  const formRef = useRef<HTMLDivElement>(null)
+  const ecs = {
+    enabled: !!parsedConfig.ecs?.enabled,
+    references,
+    onEnable: () => setParsedConfig({ ...parsedConfig, ecs: { ...(parsedConfig.ecs ?? defaultECS()), enabled: true } }),
+    onSettings: () => {
+      const section = formRef.current?.querySelector('[data-dns-ecs]')
+      const target =
+        section?.querySelector<HTMLInputElement>('input[aria-invalid=true]') ??
+        section?.querySelector<HTMLInputElement>('input[data-probe]') ??
+        section
+      target?.scrollIntoView({ block: 'center' })
+      if (target instanceof HTMLInputElement) target.focus({ preventScroll: true })
+    },
+  }
+  const incomplete =
+    parsedConfig.upstreams.some((u) => !u.name.trim() || !u.link.trim()) ||
+    [...parsedConfig.requestRules, ...parsedConfig.responseRules].some((r) => !r.matcher.trim() || !r.target.trim())
+  const probeBootstrap = ecsNeedsBootstrap(parsedConfig.ecs)
+  const resolverDisabled =
+    parsedConfig.upstreams.filter((u) => u.name.trim() && u.link.trim()).length < 2 && !parsedConfig.resolvers.length
   useEffect(() => {
     bindGetValues(() => {
-      return mode === 'simple' && (invalidSimpleInput || invalidResolver) ? null : { name, text: document.text }
+      return mode === 'simple' && (invalidSimpleInput || invalidResolver || incomplete)
+        ? null
+        : { name, text: document.text }
     })
-  }, [bindGetValues, document.text, invalidSimpleInput, invalidResolver, mode, name])
+  }, [bindGetValues, document.text, incomplete, invalidSimpleInput, invalidResolver, mode, name])
 
   const handleModeChange = (newMode: 'simple' | 'code') => {
-    if (newMode === mode || (mode === 'simple' && invalidSimpleInput)) return
+    if (newMode === mode) return
+    if (mode === 'simple' && (invalidSimpleInput || incomplete)) return onInvalid()
     if (mode === 'code' && newMode === 'simple') {
       const synchronized = updateDNSFormDocumentFromCode(document)
       if (!synchronized.ok) {
         setModeError(synchronized.error)
         return
       }
+      setGroupsOpen(synchronized.document.parsed.resolvers.length > 0)
+      setResponsesOpen(synchronized.document.parsed.responseRules.length > 0)
       setDocument(synchronized.document)
     }
 
@@ -105,10 +136,11 @@ export function DNSForm({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4" ref={formRef}>
       <div className="space-y-2">
-        <Label>{t('dnsConfig.name')}</Label>
         <Input
+          label={t('dnsConfig.name')}
+          aria-invalid={!!validationErrors?.name}
           value={name}
           onChange={(event) => {
             setName(event.target.value)
@@ -121,7 +153,7 @@ export function DNSForm({
       </div>
 
       {validationErrors?.text && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" tabIndex={-1} data-validation-alert="">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>{t('dnsConfig.validationErrorTitle')}</AlertTitle>
           <AlertDescription>{validationErrors.text}</AlertDescription>
@@ -134,80 +166,7 @@ export function DNSForm({
           <TabsTrigger value="code">{t('actions.advanced mode')}</TabsTrigger>
         </TabsList>
 
-        <FallbackResolverWarning resolver={fallback} dns={mode === 'simple' ? parsedConfig.upstreams : configStr} />
-
-        <TabsContent value="simple" className="space-y-8 pt-2">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label={t('dnsConfig.cacheTtl')}
-              description={t('dnsConfig.cacheTtlDescription')}
-              inputMode="numeric"
-              placeholder="0"
-              value={invalidCacheInput.cacheTtl ?? parsedConfig.cacheTtl ?? ''}
-              onChange={(event) => changeCacheDuration('cacheTtl', event.target.value)}
-              error={invalidCacheInput.cacheTtl !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
-            />
-            <Input
-              label={t('dnsConfig.staleRetention')}
-              description={t('dnsConfig.staleRetentionDescription')}
-              inputMode="numeric"
-              placeholder="0"
-              value={invalidCacheInput.staleRetention ?? parsedConfig.staleRetention ?? ''}
-              onChange={(event) => changeCacheDuration('staleRetention', event.target.value)}
-              error={invalidCacheInput.staleRetention !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
-            />
-          </div>
-          <Input
-            label={t('dnsConfig.bootstrap')}
-            description={t('dnsConfig.bootstrapDescription')}
-            placeholder={DEFAULT_DNS_BOOTSTRAP}
-            value={parsedConfig.bootstrap ?? ''}
-            onChange={(event) => setParsedConfig({ ...parsedConfig, bootstrap: event.target.value })}
-            withAsterisk={needsBootstrap}
-            aria-required={needsBootstrap}
-            autoComplete="off"
-            spellCheck={false}
-            error={
-              invalidBootstrap
-                ? t('dnsConfig.bootstrapInvalid')
-                : needsBootstrap && !bootstrap
-                  ? t('dnsConfig.bootstrapRequired')
-                  : undefined
-            }
-          />
-          <UpstreamList
-            upstreams={parsedConfig.upstreams}
-            onChange={(upstreams) => setParsedConfig(changeDnsNames(parsedConfig, { upstreams }))}
-          />
-
-          <ECSSection config={parsedConfig} onChange={setParsedConfig} />
-          <ResolverList
-            config={parsedConfig}
-            onChange={(resolvers) => setParsedConfig(changeDnsNames(parsedConfig, { resolvers }))}
-          />
-
-          <div className="border-t pt-4">
-            <RoutingList
-              type="request"
-              rules={parsedConfig.requestRules}
-              upstreams={parsedConfig.upstreams}
-              resolvers={resolverNames}
-              onChange={(requestRules) => setParsedConfig({ ...parsedConfig, requestRules })}
-            />
-          </div>
-
-          <div className="border-t pt-4">
-            <RoutingList
-              type="response"
-              rules={parsedConfig.responseRules}
-              upstreams={parsedConfig.upstreams}
-              resolvers={resolverNames}
-              onChange={(responseRules) => setParsedConfig({ ...parsedConfig, responseRules })}
-            />
-          </div>
-
-          <p className="text-xs text-muted-foreground">{t('dnsConfig.simpleNote')}</p>
-
+        <TabsContent value="simple" className="space-y-5 pt-2">
           {(parsedConfig.others || parsedConfig.preserved.resolver.length > 0) && (
             <Alert>
               <AlertCircle className="h-4 w-4" />
@@ -215,9 +174,125 @@ export function DNSForm({
               <AlertDescription>{t('dnsConfig.unparsedDesc')}</AlertDescription>
             </Alert>
           )}
-        </TabsContent>
 
+          <section className="space-y-3">
+            <UpstreamList
+              ecs={ecs}
+              upstreams={parsedConfig.upstreams}
+              onChange={(upstreams) => setParsedConfig(changeDnsNames(parsedConfig, { upstreams }))}
+            />
+            <FallbackResolverWarning resolver={fallback} dns={parsedConfig.upstreams} />
+            <Input
+              label={t('dnsConfig.bootstrap')}
+              description={t(probeBootstrap ? 'dnsConfig.bootstrapProbe' : 'dnsConfig.bootstrapDescription')}
+              aria-invalid={invalidBootstrap || (needsBootstrap && !bootstrap)}
+              placeholder={DEFAULT_DNS_BOOTSTRAP}
+              value={parsedConfig.bootstrap ?? ''}
+              onChange={(event) => setParsedConfig({ ...parsedConfig, bootstrap: event.target.value })}
+              withAsterisk={needsBootstrap}
+              aria-required={needsBootstrap}
+              autoComplete="off"
+              spellCheck={false}
+              error={
+                invalidBootstrap
+                  ? t('dnsConfig.bootstrapInvalid')
+                  : needsBootstrap && !bootstrap
+                    ? t(probeBootstrap ? 'dnsConfig.probeRequired' : 'dnsConfig.bootstrapRequired')
+                    : undefined
+              }
+            />
+          </section>
+          <details
+            className="space-y-3 border-t pt-3"
+            open={groupsOpen}
+            onToggle={(event) => setGroupsOpen(event.currentTarget.open)}
+          >
+            <summary className="cursor-pointer text-sm font-semibold">
+              {t('dnsConfig.resolvers')}{' '}
+              <span className="font-normal text-muted-foreground">
+                {resolverDisabled
+                  ? t('dnsConfig.needPair')
+                  : t('dnsConfig.groupCount', { total: parsedConfig.resolvers.length })}
+              </span>
+            </summary>
+            {resolverDisabled ? (
+              <p className="text-sm text-muted-foreground">{t('dnsConfig.resolverHelp')}</p>
+            ) : (
+              <ResolverList
+                config={parsedConfig}
+                onChange={(resolvers) => setParsedConfig(changeDnsNames(parsedConfig, { resolvers }))}
+              />
+            )}
+          </details>
+          <section className="space-y-3 border-t pt-4">
+            <h3 className="text-sm font-semibold">{t('dnsConfig.requestRules')}</h3>
+            <RoutingList
+              type="request"
+              rules={parsedConfig.requestRules}
+              ecs={ecs}
+              upstreams={parsedConfig.upstreams}
+              resolvers={resolverNames}
+              onChange={(requestRules) => setParsedConfig({ ...parsedConfig, requestRules })}
+            />
+          </section>
+          <details
+            className="space-y-3 border-t pt-3"
+            open={responsesOpen}
+            onToggle={(event) => setResponsesOpen(event.currentTarget.open)}
+          >
+            <summary className="cursor-pointer text-sm font-semibold">
+              {t('dnsConfig.responseRules')}{' '}
+              <span className="font-normal text-muted-foreground">
+                {parsedConfig.responseRules.length
+                  ? t('dnsConfig.ruleCount', { total: parsedConfig.responseRules.length })
+                  : t('dnsConfig.implicit', { action: 'accept' })}
+              </span>
+            </summary>
+            <RoutingList
+              type="response"
+              rules={parsedConfig.responseRules}
+              upstreams={parsedConfig.upstreams}
+              resolvers={resolverNames}
+              onChange={(responseRules) => setParsedConfig({ ...parsedConfig, responseRules })}
+            />
+          </details>
+          <ECSSection config={parsedConfig} references={references} onChange={setParsedConfig} />
+          <details className="space-y-3 border-t pt-3">
+            <summary className="cursor-pointer text-sm font-semibold">
+              {t('dnsConfig.cacheTitle')}{' '}
+              <span className="text-muted-foreground font-normal">
+                {t('dnsConfig.cacheSummary', {
+                  ttl: parsedConfig.cacheTtl ?? 0,
+                  stale: parsedConfig.staleRetention ?? 0,
+                })}
+              </span>
+            </summary>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label={t('dnsConfig.cacheTtl')}
+                description={t('dnsConfig.cacheTtlDescription')}
+                inputMode="numeric"
+                placeholder="0"
+                value={invalidCacheInput.cacheTtl ?? parsedConfig.cacheTtl ?? ''}
+                onChange={(event) => changeCacheDuration('cacheTtl', event.target.value)}
+                aria-invalid={invalidCacheInput.cacheTtl !== undefined}
+                error={invalidCacheInput.cacheTtl !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
+              />
+              <Input
+                label={t('dnsConfig.staleRetention')}
+                description={t('dnsConfig.staleRetentionDescription')}
+                inputMode="numeric"
+                placeholder="0"
+                value={invalidCacheInput.staleRetention ?? parsedConfig.staleRetention ?? ''}
+                onChange={(event) => changeCacheDuration('staleRetention', event.target.value)}
+                aria-invalid={invalidCacheInput.staleRetention !== undefined}
+                error={invalidCacheInput.staleRetention !== undefined ? t('dnsConfig.cacheDurationInvalid') : undefined}
+              />
+            </div>
+          </details>
+        </TabsContent>
         <TabsContent value="code" className="flex flex-col gap-1 pt-2">
+          <FallbackResolverWarning resolver={fallback} dns={configStr} />
           {modeError && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />

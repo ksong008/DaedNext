@@ -30,15 +30,15 @@ export function ResolverList({ config, onChange }: Props) {
     ])
 
   return (
-    <section className="space-y-3 border-t pt-4">
+    <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label>{t('dnsConfig.resolvers')}</Label>
+        <p className="text-xs text-muted-foreground">{t('dnsConfig.resolverHelp')}</p>
         <Button type="button" variant="outline" size="sm" onClick={add}>
           <Plus />
           {t('dnsConfig.addResolver')}
         </Button>
       </div>
-      {!groups.length && <p className="text-sm text-muted-foreground">{t('dnsConfig.resolverHelp')}</p>}
+
       {groups.map((group) => {
         const { id, name, strategy, members } = group
         const issue = resolverIssue(config, group)
@@ -163,7 +163,7 @@ export function ResolverList({ config, onChange }: Props) {
               </div>
             </div>
             {issue && (
-              <p className="text-sm text-destructive" role="alert">
+              <p className="text-sm text-destructive" role="alert" tabIndex={-1} data-dns-error="">
                 {t(`dnsConfig.${issue}`)}
               </p>
             )}

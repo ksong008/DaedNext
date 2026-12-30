@@ -102,7 +102,7 @@ export function ecsBlock({ ecs, upstreams }: DNSConfig) {
 
 const v4 = z.ipv4()
 const v6 = z.ipv6()
-function inRange(raw: string, min: number, max: number) {
+export function inRange(raw: string, min: number, max: number) {
   return NUMBER.test(raw) && Number(raw) >= min && Number(raw) <= max
 }
 function publicIP(ip: string) {
@@ -131,7 +131,7 @@ function publicIP(ip: string) {
     !(a === 0x3FFF && b <= 0xFFF)
   )
 }
-function validPrefixes(value: string) {
+export function validPrefixes(value: string) {
   const families = new Set<boolean>()
   return value
     .trim()
@@ -144,7 +144,7 @@ function validPrefixes(value: string) {
       return bits === undefined || inRange(bits, 1, ipv6 ? 56 : 24)
     })
 }
-function endpoint(raw: string) {
+export function endpoint(raw: string) {
   if (
     !raw.startsWith('https://') ||
     raw.length > 1032 ||
@@ -169,6 +169,21 @@ export interface ECSReferences {
   groups: ReadonlySet<string>
   nodes: ReadonlySet<string>
 }
+export function modeIssue(m: ECSMode, enabled: boolean, references?: ECSReferences | null) {
+  if (m.mode === 'manual' && !validPrefixes(m.prefixes)) return 'ecsInvalidPrefix'
+  if (m.mode !== 'proxy_group' && m.mode !== 'node') return
+  const name = m.prefixes.trim()
+  if (
+    !name ||
+    new TextEncoder().encode(name).length > 255 ||
+    BAD_NAME.test(name) ||
+    Array.from(name).some((c) => c.charCodeAt(0) < 32)
+  )
+    return 'ecsInvalidTarget'
+  if (enabled && references === null) return 'ecsPendingTargets'
+  if (enabled && references && !(m.mode === 'proxy_group' ? references.groups : references.nodes).has(name))
+    return 'ecsMissingTarget'
+}
 export function ecsIssue(config: DNSConfig, references?: ECSReferences | null) {
   const { ecs, upstreams, requestRules } = config
   const overrides = requestRules.filter((r) => r.ecs && r.ecs.mode !== 'inherit')
@@ -181,23 +196,13 @@ export function ecsIssue(config: DNSConfig, references?: ECSReferences | null) {
   if (ecs.default.mode === 'inherit') return 'ecsInvalidTarget'
   const modes = [ecs.default, ...[...upstreams, ...overrides].flatMap((u) => (u.ecs ? [u.ecs] : []))]
   for (const m of modes) {
+    const problem = modeIssue(m, ecs.enabled, references)
+    if (problem) return problem
     if (m.mode === 'proxy_group' || m.mode === 'node') {
-      const name = m.prefixes.trim()
-      if (
-        !name ||
-        new TextEncoder().encode(name).length > 255 ||
-        BAD_NAME.test(name) ||
-        Array.from(name).some((c) => c.charCodeAt(0) < 32)
-      )
-        return 'ecsInvalidTarget'
-      if (ecs.enabled && references === null) return 'ecsPendingTargets'
-      if (ecs.enabled && references && !(m.mode === 'proxy_group' ? references.groups : references.nodes).has(name))
-        return 'ecsMissingTarget'
       if (ecs.enabled && !ecs.proxy_probe) return 'ecsNeedProxy'
     }
     if (ecs.enabled && m.mode === 'direct' && !ecs.direct_probe) return 'ecsNeedDirect'
   }
-  if (modes.some((m) => m.mode === 'manual' && !validPrefixes(m.prefixes))) return 'ecsInvalidPrefix'
   if (!inRange(ecs.ipv4, 1, 24) || !inRange(ecs.ipv6, 1, 56) || !inRange(ecs.refresh, 60, 3600))
     return 'ecsInvalidRange'
   if ([ecs.direct_probe, ecs.proxy_probe].some((url) => url && !endpoint(url))) return 'ecsInvalidSource'
