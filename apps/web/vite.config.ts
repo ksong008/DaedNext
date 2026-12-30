@@ -9,6 +9,8 @@ import { version } from './package.json'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const displayVersion = `v${version}`
 
+const lucideIcons = /lucide-react\/dist\/esm\/icons\//
+
 export default defineConfig(() => {
   return {
     base: './',
@@ -29,6 +31,14 @@ export default defineConfig(() => {
     },
     plugins: [react(), tailwindcss()],
     build: {
+      // Keep shared Lucide icons in a single chunk.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{ name: 'icons', test: lucideIcons }],
+          },
+        },
+      },
       chunkSizeWarningLimit: 7 * 1024,
     },
     define: {
