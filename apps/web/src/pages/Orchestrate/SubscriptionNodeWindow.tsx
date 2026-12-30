@@ -3,8 +3,9 @@ import type { SubscriptionListView } from '~/apis/types'
 import { Droppable } from '@hello-pangea/dnd'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-
 import { DraggableResourceBadge } from '~/components/DraggableResourceBadge'
+
+import { ProbeDetails } from '~/components/ProbeDetails'
 import { Button } from '~/components/ui/button'
 import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
 import {
@@ -63,7 +64,11 @@ function ProgressiveSubscriptionNodeWindow({ subscriptionId, nodes, nodeLatencie
                   name={name}
                   protocol={protocol}
                   transport={transport}
-                  meta={latencyResult ? cardLatency(latencyResult, t) : undefined}
+                  meta={
+                    latencyResult ? (
+                      <ProbeDetails result={latencyResult}>{cardLatency(latencyResult, t)}</ProbeDetails>
+                    ) : undefined
+                  }
                   metaTone={getNodeLatencyCardTone(latencyResult)}
                 >
                   {name}

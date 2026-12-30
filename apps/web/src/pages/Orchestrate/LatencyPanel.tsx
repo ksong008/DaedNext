@@ -10,8 +10,10 @@ import { useTranslation } from 'react-i18next'
 import { isNodeLatencyJobActive } from '~/apis/node_latency_job'
 import { useGroupsQuery } from '~/apis/resources/groups'
 import { isFresh, observationAge, rankedLatency } from '~/apis/resources/latency_result'
+import { ProbeDetails } from '~/components/ProbeDetails'
 import { LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { failureCounts, familyLabel } from '~/utils/node_display'
 import { diagnosticRows, diagnosticStates, groupMemberIds } from './diagnostic_rows'
 import { LatencyScopePicker, LatencyScopeTags } from './LatencyScopePicker'
 
@@ -50,7 +52,9 @@ export function useRankedLatencies(data?: NodeLatencyProbeResult[]) {
 
 function FamilyResult({ family, row, now }: { family: 'ipv4' | 'ipv6'; row?: NodeLatencyProbeResult; now: number }) {
   const { t } = useTranslation()
-  const value = row?.familyResults?.find((r) => r.family === family && r.probeType === 'tcp')
+  const value = row?.familyResults?.find(
+    (r) => r.family === family && r.probeType === 'tcp' && r.testedAt === row.testedAt,
+  )
   const label = family === 'ipv4' ? 'IPv4' : 'IPv6'
   const ageLabel = (at: string) => {
     const age = row ? observationAge(row, at, now) : Number.NaN
@@ -74,12 +78,11 @@ function FamilyResult({ family, row, now }: { family: 'ipv4' | 'ipv6'; row?: Nod
   return (
     <div data-family={family} className="min-w-0 space-y-1">
       <LatencyBadge tone={tone}>
-        {ok ? `${value.latencyMs} ms · ${label}` : `${label} · ${t(`latency.${value.status}`)}`}
-        {stale && <> · {t('latency.stale')}</>}
+        <ProbeDetails result={row}>
+          {label} · {familyLabel(value, t)}
+          {stale && <> · {t('latency.stale')}</>}
+        </ProbeDetails>
       </LatencyBadge>
-      {value.status === 'failed' && value.error_kind && (
-        <div className="text-xs text-muted-foreground">{t(`latency.errors.${value.error_kind}`)}</div>
-      )}
       {value.status !== 'not_applicable' && (
         <div className="text-xs text-muted-foreground">{ageLabel(value.testedAt)}</div>
       )}
@@ -203,6 +206,16 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
               {t('latency.more', { partial: job.partial ?? 0, timeout: job.timeouts ?? 0, saved: job.saved ?? 0 })}
             </span>
           </div>
+          {!active && job.failed > 0 && (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs" data-testid="failure-reasons">
+              <span className="text-muted-foreground">{t('latency.probe.reasons')}</span>
+              {failureCounts(job, results, t).map(([reason, count]) => (
+                <span key={reason}>
+                  {reason} <strong>{count}</strong>
+                </span>
+              ))}
+            </div>
+          )}
           {active && <progress className="h-1.5 w-full accent-primary" max={job.total || 1} value={job.completed} />}
           {job.status === 'failed' && <div className="text-destructive">{t('latency.error')}</div>}
         </div>

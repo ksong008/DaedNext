@@ -145,7 +145,7 @@ export const PARAM_DOCS: Record<string, string> = {
   tcp_check_url:
     'URL for TCP health check. Host of URL should have both IPv4 and IPv6 if you have double stack in local.\n\nFormat: `URL,IPv4,IPv6` (IP addresses are optional hints)\n\nConsidering traffic consumption, it is recommended to choose a site with anycast IP and less response.\n\nExample: `http://cp.cloudflare.com,1.1.1.1,2606:4700:4700::1111`',
   tcp_check_http_method: 'Use HEAD by default or GET if the site does not support HEAD.',
-  tcp_check_http_status: 'Comma-separated expected status codes. Defaults to 2xx. A generate_N path requires N.',
+  tcp_check_http_status: 'Comma-separated expected status codes. Defaults to 200-499. A generate_N path requires N.',
   udp_check_dns:
     'DNS server for UDP health check. This DNS will be used to check UDP connectivity of nodes.\nAnd if dns_upstream below contains tcp, it also be used to check TCP DNS connectivity of nodes.\n\nFormat: `host:port,IPv4,IPv6`\n\nThis DNS should have both IPv4 and IPv6 if you have double stack in local.\n\nExample: `dns.google:53,8.8.8.8,2001:4860:4860::8888`',
   check_interval:

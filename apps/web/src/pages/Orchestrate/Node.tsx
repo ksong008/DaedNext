@@ -9,6 +9,7 @@ import { useImportNodesMutation, useRemoveNodesMutation } from '~/apis/index.ts'
 import { EditNodeFormModal } from '~/components/EditNodeFormModal.tsx'
 import { ImportResourceFormModal } from '~/components/ImportResourceFormModal.tsx'
 import { ConfigureNodeFormModal, SortableNodeCard } from '~/components/index.ts'
+import { ProbeDetails } from '~/components/ProbeDetails'
 import { QRCodeModal } from '~/components/QRCodeModal.tsx'
 import { Section } from '~/components/Section.tsx'
 import { LatencyBadge } from '~/components/ui/badge'
@@ -142,7 +143,11 @@ export function NodeResource({
                   }
                   onRemove={() => removeNodesMutation.mutate([id])}
                 >
-                  {latencyResult && <LatencyBadge tone={latencyTone}>{cardLatency(latencyResult, t)}</LatencyBadge>}
+                  {latencyResult && (
+                    <LatencyBadge tone={latencyTone}>
+                      {<ProbeDetails result={latencyResult}>{cardLatency(latencyResult, t)}</ProbeDetails>}
+                    </LatencyBadge>
+                  )}
                   {name && tag && name !== tag && <p className="text-xs opacity-70">{name}</p>}
                   <Spoiler label={link} showLabel={t('actions.show sensitive')} hideLabel={t('actions.hide')} />
                 </SortableNodeCard>
