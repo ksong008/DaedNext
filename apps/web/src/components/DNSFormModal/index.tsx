@@ -42,6 +42,7 @@ export function DNSFormModal({ opened, onClose, title, initialValues, handleSubm
   const refs = groups && {
     groups: new Set(groups.map((g) => g.name)),
     nodes: new Set(nodes.keys()),
+    nodeNames: nodes,
   }
   const [submitting, setSubmitting] = useState(false)
   const [validationErrors, setValidationErrors] = useState<DNSFormDisplayErrors>({})
@@ -117,18 +118,6 @@ export function DNSFormModal({ opened, onClose, title, initialValues, handleSubm
         </ScrollableDialogHeader>
 
         <ScrollableDialogBody>
-          <datalist id="dns-ecs-groups">
-            {Array.from(refs?.groups ?? []).map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-          <datalist id="dns-ecs-nodes">
-            {Array.from(nodes, ([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </datalist>
           <div ref={bodyRef}>
             <DNSForm
               references={refs ?? null}

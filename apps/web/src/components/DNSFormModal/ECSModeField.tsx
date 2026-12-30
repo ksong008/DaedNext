@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { modeIssue } from './ecs'
+import { ECSChoice } from './ECSChoice'
 export const selectStyle = 'h-9 min-w-0 w-full rounded-md border bg-background px-2 text-sm'
 export function Mode({
   references,
@@ -37,21 +38,18 @@ export function Mode({
           <option value="off">{t('dnsConfig.ecsOff')}</option>
           <option value="auto">{t('dnsConfig.ecsAuto')}</option>
           <option value="direct">{t('dnsConfig.ecsLocal')}</option>
-          <option value="proxy_group">{t('dnsConfig.ecsGroup')}</option>
-          <option value="node">{t('dnsConfig.ecsNode')}</option>
+          <option value="proxy_group">{t('dnsConfig.groupMode')}</option>
+          <option value="node">{t('dnsConfig.nodeMode')}</option>
           <option value="manual">{t('dnsConfig.ecsManual')}</option>
         </select>
       </label>
       {(value.mode === 'node' || value.mode === 'proxy_group') && (
-        <Input
-          label={t(value.mode === 'node' ? 'dnsConfig.ecsNode' : 'dnsConfig.ecsGroup')}
-          aria-invalid={!!issue}
-          error={issue ? t(`dnsConfig.${issue}`) : undefined}
+        <ECSChoice
+          references={references}
+          node={value.mode === 'node'}
           value={value.prefixes}
-          autoComplete="off"
-          spellCheck={false}
-          list={value.mode === 'node' ? 'dns-ecs-nodes' : 'dns-ecs-groups'}
-          onChange={(e) => onChange({ ...value, prefixes: e.target.value })}
+          issue={issue}
+          choose={(prefixes) => onChange({ ...value, prefixes })}
         />
       )}
       {value.mode === 'manual' && (

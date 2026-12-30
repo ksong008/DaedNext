@@ -1079,6 +1079,13 @@
     "tip": "在任意位置按 ? 键显示此对话框"
   },
   "dnsConfig": {
+    "probePath": "指定代理组或节点时，HTTPS 探测走该出口，不按探测域名重新分流。自动模式跟随 DNS 上游出口。",
+    "nodeMode": "指定节点",
+    "groupMode": "指定代理组",
+    "noTargets": "暂无可选项，请检查代理组和成员。",
+    "noMatch": "没有匹配项",
+    "filterTargets": "搜索名称或 ID",
+    "pickTarget": "请选择",
     "locate": "请检查标记的字段 · 定位错误",
     "cacheSummary": "· {{ttl}} 秒 / {{stale}} 秒",
     "cacheTitle": "缓存与到期回退",
@@ -1103,7 +1110,7 @@
     "ecsIntro": "在上游或请求规则中单独指定来源。规则设置优先，未指定时继承上游设置。",
     "ecsLocal": "本机直连出口",
     "ecsGroup": "代理组名称",
-    "ecsNode": "节点 ID",
+    "ecsNode": "节点名称与 ID",
     "ecsRule": "请求规则",
     "ecsInvalidTarget": "请指定有效的上游或命名解析组，并检查 ECS 出口名称。",
     "ecsMissingBlock": "请先配置 ECS 开关和默认策略。",

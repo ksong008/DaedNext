@@ -168,6 +168,7 @@ export function ecsNeedsBootstrap(ecs?: ECSSettings) {
 export interface ECSReferences {
   groups: ReadonlySet<string>
   nodes: ReadonlySet<string>
+  nodeNames?: ReadonlyMap<string, string>
 }
 export function modeIssue(m: ECSMode, enabled: boolean, references?: ECSReferences | null) {
   if (m.mode === 'manual' && !validPrefixes(m.prefixes)) return 'ecsInvalidPrefix'
