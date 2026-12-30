@@ -1,9 +1,8 @@
 import { z } from 'zod'
 
-// Only scalar lists with a single key have a lossless visual representation.
-// Mixed keys, regexes and expressions with their own syntax stay in the DSL editor.
+// One domain() can combine different match kinds as alternatives.
 export const kinds = {
-  geosite: ['domain', 'geosite', 'youtube, google'],
+  geosite: ['domain', 'geosite', 'youtube, boc@!cn, category-ai-!cn'],
   domain: ['domain', '', 'example.org'],
   suffix: ['domain', 'suffix', 'example.org'],
   full: ['domain', 'full', 'www.example.org'],
@@ -22,11 +21,26 @@ export const kinds = {
 
 export type Kind = keyof typeof kinds
 export const kindNames = Object.keys(kinds) as Kind[]
-export interface Condition {
+export interface Match {
   kind: Kind
   value: string
-  not: boolean
 }
+export interface Condition extends Match {
+  not: boolean
+  alternatives?: Match[]
+}
+
+export function matchesOf({ kind, value, alternatives }: Condition): Match[] {
+  return [{ kind, value }, ...(alternatives ?? [])]
+}
+
+export function conditionOf(matches: Match[], not: boolean): Condition {
+  const [first, ...alternatives] = matches
+  return alternatives.length ? { ...first, not, alternatives } : { ...first, not }
+}
+
+export const domainKinds = kindNames.filter((kind) => kinds[kind][0] === 'domain')
+
 export interface Rule {
   conditions: Condition[]
   target: string
@@ -36,6 +50,8 @@ const ip = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
 const macPattern = /^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i
 const portPattern = /^(\d{1,5})(?:-(\d{1,5}))?$/
 const atomPattern = /^[\p{L}\p{N}_.@/-]+$/u
+// A bang in a category or an attribute (e.g. boc@!cn) belongs to the key.
+const geoSitePattern = /^[\p{L}\p{N}_./-]+(?:-![\p{L}\p{N}_./-]+)*(?:@!?[\p{L}\p{N}_./-]+)?$/u
 const scalarPattern = /^(?:'([^']*)'|"([^"\\]*)"|([^\s,'":#()[\]{}!&<>]+))$/u
 
 export function scalar(input: string) {
@@ -50,9 +66,11 @@ export function list(value: string) {
   return value.split(',').map((item) => item.trim())
 }
 
-export function validCondition({ kind, value }: Condition) {
+export function validMatch({ kind, value }: Match) {
   return list(value).every((item) => {
     switch (kind) {
+      case 'geosite':
+        return geoSitePattern.test(item)
       case 'mac':
         return macPattern.test(item)
       case 'sip':
@@ -75,31 +93,44 @@ export function validCondition({ kind, value }: Condition) {
   })
 }
 
+export function validCondition(condition: Condition) {
+  const matches = matchesOf(condition)
+  return matches.every((m) => validMatch(m) && (matches.length === 1 || domainKinds.includes(m.kind)))
+}
+
 const callPattern = /^(!\s*)?([a-z0-9]+)\s*\(([^()]*)\)$/
 const keyPattern = /^([a-z]+)\s*:\s*/
 export function parseCondition(input: string): Condition | undefined {
   const call = callPattern.exec(input.trim())
   if (!call) return
-  const args = list(call[3])
-  const prefix = keyPattern.exec(args[0])?.[1] ?? ''
-  const kind = kindNames.find((k) => kinds[k][0] === call[2] && kinds[k][1] === prefix)
-  if (!kind) return
-  const values: string[] = []
-  for (const arg of args) {
+  const matches: Match[] = []
+  for (const arg of list(call[3])) {
     const key = keyPattern.exec(arg)
-    if ((key?.[1] ?? '') !== prefix) return
-    const value = scalar(arg.slice(key?.[0].length ?? 0))
-    if (!value || value.trim() !== value) return
-    values.push(value)
+    const prefix = key?.[1] === 'domain' && call[2] === 'domain' ? '' : (key?.[1] ?? '')
+    const kind = kindNames.find((k) => kinds[k][0] === call[2] && kinds[k][1] === prefix)
+    if (!kind) return
+    const raw = arg.slice(key?.[0].length ?? 0)
+    const value = kind === 'geosite' && geoSitePattern.test(raw) ? raw : scalar(raw)
+    if (!value || value.trim() !== value || !validMatch({ kind, value })) return
+    const last = matches.at(-1)
+    if (last?.kind === kind) last.value += `, ${value}`
+    else matches.push({ kind, value })
   }
-  const condition = { kind, value: values.join(', '), not: !!call[1] }
+  const condition = conditionOf(matches, !!call[1])
   return validCondition(condition) ? condition : undefined
 }
 
+function renderMatch({ kind, value }: Match) {
+  const key = kinds[kind][1]
+  return list(value).map((v) => {
+    if (kind === 'geosite' && geoSitePattern.test(v)) return `geosite:${v}`
+    const item = kind === 'mac' || v.includes(':') ? `'${v}'` : literal(v)
+    return (key ? `${key}:` : '') + item
+  })
+}
+
 export function renderCondition(condition: Condition) {
-  const [fn, key] = kinds[condition.kind]
-  const args = list(condition.value).map(
-    (v) => (key ? `${key}:` : '') + (condition.kind === 'mac' || v.includes(':') ? `'${v}'` : literal(v)),
-  )
+  const fn = kinds[condition.kind][0]
+  const args = matchesOf(condition).flatMap(renderMatch)
   return `${(condition.not ? '!' : '') + fn}(${args.join(', ')})`
 }

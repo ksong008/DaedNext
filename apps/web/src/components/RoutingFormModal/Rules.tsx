@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '~/components/ui/button'
 import { Switch } from '~/components/ui/switch'
 import { cn } from '~/lib/utils'
-import { actions, changeDocument, conflicts, isAction, parseDocument } from './document'
+import { matchesOf } from './conditions'
+import { actions, changeDocument, conflicts, destination, isAction, parseDocument } from './document'
 import { Presets, RuleDialog } from './RuleDialog'
 
 interface Props {
@@ -97,6 +98,7 @@ export function Rules({ text, proxy, groups, onChange }: Props) {
                 <pre className="break-all whitespace-pre-wrap text-sm">{row.raw}</pre>
               </div>
             )
+          const { name, must, special } = destination(rule.target, row.fallback)
           const previous = movable[position - 1]
           const next = movable[position + 1]
           if (row.block !== undefined) position++
@@ -162,14 +164,23 @@ export function Rules({ text, proxy, groups, onChange }: Props) {
                               <span className="mr-1 text-xs text-muted-foreground">{t('routeEditor.and')}</span>
                             )}
                             {c.not && <span className="mr-1 text-destructive">{t('routeEditor.not')}</span>}
-                            <span className="mr-2 font-medium">{t(`routeEditor.types.${c.kind}`)}</span>
-                            <span className="text-muted-foreground">{c.value}</span>
+                            {c.alternatives && '('}
+                            {matchesOf(c).map((m, j) => (
+                              <span key={j} className={j > 0 ? 'block' : undefined}>
+                                {j > 0 && (
+                                  <span className="mr-1 text-xs text-muted-foreground">{t('routeEditor.or')}</span>
+                                )}
+                                <span className="mr-2 font-medium">{t(`routeEditor.types.${m.kind}`)}</span>
+                                <span className="text-muted-foreground">{m.value}</span>
+                                {j === c.alternatives?.length && ')'}
+                              </span>
+                            ))}
                           </span>
                         ))}
                   </span>
                   <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
                   <span className="max-w-[42%] break-all rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                    {isAction(rule.target) ? t(`routeEditor.actions.${rule.target}`) : rule.target}
+                    {must ? rule.target : isAction(name) ? t(`routeEditor.actions.${name}`) : name}
                   </span>
                 </button>
                 {row.block !== undefined && (
@@ -210,7 +221,7 @@ export function Rules({ text, proxy, groups, onChange }: Props) {
                   {t('routeEditor.conflict', { line: conflict })}
                 </p>
               )}
-              {!row.disabled && groups.length > 0 && !targets.has(rule.target) && (
+              {!row.disabled && groups.length > 0 && !special && !targets.has(name) && (
                 <p role="status" className="text-xs text-destructive">
                   {t('routeEditor.missing')}
                 </p>

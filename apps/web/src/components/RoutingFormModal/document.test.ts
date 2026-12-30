@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { kindNames, kinds, parseCondition, renderCondition, validCondition } from './conditions'
-import { changeDocument, conflicts, parseDocument, writeRule } from './document'
+import { changeDocument, conflicts, destination, parseDocument, writeRule } from './document'
 import { buildRoutingTemplate, modes } from './templates'
 
 const mac = '02:00:00:00:00:01'
@@ -64,7 +64,7 @@ describe('routing document', () => {
       `sip(192.0.2.1) -> direct\n# keep\n\n${block}\n${fallback}`,
     )
   })
-  it('toggles only the explicit marker and flags duplicate active expressions', () => {
+  it('toggles commented rules and flags duplicate active expressions', () => {
     const rows = parseDocument(mixed)
     const text = changeDocument(rows, { type: 'toggle', row: rows[2] })
     const off = parseDocument(text)
@@ -74,7 +74,7 @@ describe('routing document', () => {
     expect(conflicts(copy).get(6)).toBe(5)
     expect(conflicts(parseDocument(changeDocument(copy, { type: 'toggle', row: copy[4] }))).size).toBe(0)
     expect(conflicts(parseDocument(`${fallback}\nfallback: home`)).get(2)).toBe(1)
-    expect(parseDocument(`# ${block}`)[0].rule).toBeUndefined()
+    expect(off[2].raw).toBe('  # domain ( geosite:cn )  ->  "Hong Kong"   # local')
   })
   it.each([
     'dport(65536)',
@@ -82,7 +82,7 @@ describe('routing document', () => {
     'sip(not-ip)',
     'l4proto(icmp)',
     'dip(10.0.0.0/40)',
-    'domain(geosite:cn,full:example.com)',
+    'domain(geosite:cn,regex:test)',
     'mac(bad)',
     'domain()',
     'ipversion(5)',
@@ -108,4 +108,102 @@ it('does not append a rule inside a multiline expression', () => {
   const rows = parseDocument("domain(regex:'line\n# unfinished")
   expect(rows.at(-1)?.unfinished).toBe(true)
   expect(() => changeDocument(rows, { type: 'add', rule: { conditions: [], target: 'direct' } })).toThrow()
+})
+
+describe('simple routing round trips', () => {
+  const bank = 'domain(geosite:category-bank-cn, geosite:boc@!cn, geosite:synology) -> direct'
+  const quic =
+    'domain(geosite:category-ai-!cn, geosite:google, geosite:category-entertainment, geosite:gfw, geosite:github, geosite:spotify) && l4proto(udp) && dport(443) -> block'
+  const media = 'domain(suffix: cn2gias.uk, suffix: sntp.uk, keyword: emby) -> sntp'
+
+  it.each([bank, quic, media])('can add and edit %s', (text) => {
+    const [row] = parseDocument(text)
+    expect(row.rule).toBeDefined()
+    expect(writeRule(row.rule!, row)).toBe(text)
+    const added = changeDocument(parseDocument(fallback), { type: 'add', rule: row.rule! })
+    expect(parseDocument(added)[0].rule).toEqual(row.rule)
+    expect(changeDocument([row], { type: 'edit', row, rule: { ...row.rule!, target: 'must_proxy' } })).toBe(
+      text.replace(/-> .+$/, '-> must_proxy'),
+    )
+  })
+
+  it('keeps OR inside the call and AND between calls, with independent negation', () => {
+    const expr = '!domain(geosite:boc@!cn, suffix:alpha.org, keyword:video, suffix:beta.org) && !l4proto(udp)'
+    const [row] = parseDocument(`${expr} -> must_proxy`)
+    expect(row.rule?.conditions).toHaveLength(2)
+    const [domain, protocol] = row.rule!.conditions
+    expect(domain).toEqual({
+      kind: 'geosite',
+      value: 'boc@!cn',
+      not: true,
+      alternatives: [
+        { kind: 'suffix', value: 'alpha.org' },
+        { kind: 'keyword', value: 'video' },
+        { kind: 'suffix', value: 'beta.org' },
+      ],
+    })
+    expect(renderCondition({ ...domain, not: false })).toBe(expr.slice(1).split(' && ')[0])
+    expect(renderCondition(protocol)).toBe('!l4proto(udp)')
+    expect(parseDocument(quic)[0].rule?.conditions[0].not).toBe(false)
+    expect(parseDocument(bank)[0].rule?.conditions[0].not).toBe(false)
+  })
+
+  it.each(['#', '# ', '#   ', '##', '# daed:off '])(
+    'recognizes %s only for a complete rule and preserves comments',
+    (prefix) => {
+      const text = `  ${prefix}${media}  # note\r\n`
+      const rows = parseDocument(text)
+      const row = rows[0]
+      expect(row.disabled).toBe(true)
+      expect(row.rule?.target).toBe('sntp')
+      expect(writeRule(row.rule!, row)).toBe(row.raw)
+      const edited = changeDocument(rows, { type: 'edit', row, rule: { ...row.rule!, target: 'direct' } })
+      expect(edited).toBe(text.replace('-> sntp', '-> direct'))
+      const enabled = changeDocument(rows, { type: 'toggle', row })
+      expect(enabled).toBe(`  ${media}  # note\r\n`)
+      const [on] = parseDocument(enabled)
+      expect(changeDocument([on], { type: 'toggle', row: on })).toBe(`  # ${media}  # note\r\n`)
+    },
+  )
+  it.each([
+    '# Notes -> proxy',
+    '# Example: dport(443) -> block',
+    '# domain(geosite:boc@!cn) -> direct added later',
+    '# domain(',
+    '# random "quote',
+    '# dport(0) ->',
+    '# ===== rules =====',
+    '# dport(65536) -> proxy',
+  ])('leaves %s as a note', (note) => {
+    const rows = parseDocument(`${note}\n${bank}`)
+    expect(rows[0].note).toBe(note)
+    expect(rows[0].rule).toBeUndefined()
+    expect(rows[1].rule).toBeDefined()
+  })
+  it('handles explicit domain keys without rewriting the original on a target change', () => {
+    const text = 'domain(domain: a.test, suffix:b.test, full:c.test) -> direct'
+    const [row] = parseDocument(text)
+    expect(row.rule?.conditions[0].kind).toBe('domain')
+    expect(writeRule({ ...row.rule!, target: 'must_direct' }, row)).toBe(text.replace('-> direct', '-> must_direct'))
+  })
+  it('rejects unsupported alternates and invalid attribute names', () => {
+    for (const arg of [
+      'geosite:cn, regex:.*',
+      'geosite:boc@!',
+      'geosite:boc@@cn',
+      'geosite:!cn',
+      'geosite:abc!cn',
+      'keyword:!cn',
+    ]) {
+      expect(parseCondition(`domain(${arg})`)).toBeUndefined()
+    }
+  })
+  it('keeps control actions distinct from a must prefix on a group or built-in action', () => {
+    for (const name of ['proxy', 'Streaming', 'direct', 'block', 'Hong Kong']) {
+      expect(destination(`must_${name}`)).toEqual({ name, must: true, special: false })
+      expect(destination(name).must).toBe(false)
+    }
+    expect(destination('must_rules')).toEqual({ name: 'must_rules', must: false, special: true })
+    expect(destination('must_rules', true)).toEqual({ name: 'rules', must: true, special: false })
+  })
 })

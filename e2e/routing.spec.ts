@@ -24,7 +24,7 @@ for (const [locale, strings] of locales) {
       const apply = editor.getByRole('button', { name: words.apply, exact: true })
       await expect(apply).toBeDisabled()
       await editor.getByRole('textbox').last().fill('443')
-      await editor.getByRole('checkbox').last().check()
+      await editor.getByRole('checkbox', { name: words.not, exact: true }).last().check()
       await editor.getByRole('combobox').last().selectOption('Streaming')
       await expect(editor.locator('pre')).toHaveText(
         'domain(geosite:youtube, geosite:google) && !dport(443) -> Streaming',
@@ -133,5 +133,123 @@ test.describe('Create a route', () => {
     await expect(rows).toHaveCount(2)
     await expect(rows.first()).toContainText('Gaming')
     await expect(rows.last()).toContainText(words.fallback)
+  })
+})
+
+test.describe('Simple domain rules', () => {
+  test.use({ locale: 'zh-CN' })
+  test('add OR matches, combine with AND and reopen a disabled forced rule', async ({ page }) => {
+    const { actions, routeEditor: w } = locales[0][1]
+    await page.setViewportSize({ width: 375, height: 880 })
+    await page.goto('/#/?panel=routing')
+    const open = page.getByRole('button', { name: `${actions.settings} default`, exact: true })
+    await open.click()
+    const dialog = page.getByRole('dialog').first()
+    const editor = page.getByRole('dialog').last()
+    const rows = dialog.getByTestId('route-row')
+    const apply = editor.getByRole('button', { name: w.apply, exact: true })
+    const must = editor.getByRole('checkbox', { name: w.must })
+    const value = editor.getByRole('textbox')
+    const type = editor.getByRole('combobox')
+    await dialog.getByRole('button', { name: w.add, exact: true }).click()
+    await value.fill('category-bank-cn, boc@!cn, synology')
+    await expect(editor.getByText(w.geoTag)).toBeVisible()
+    await expect(editor.getByRole('checkbox', { name: w.not, exact: true })).not.toBeChecked()
+    await editor.getByRole('button', { name: w.addAlternative }).click()
+    await type.nth(1).selectOption('suffix')
+    await value.nth(1).fill('cn2gias.uk, sntp.uk')
+    await editor.getByRole('button', { name: w.addAlternative }).click()
+    await value.nth(2).fill('emby')
+    await editor.getByRole('button', { name: w.addCondition }).click()
+    await type.nth(3).selectOption('l4proto')
+    await value.nth(3).fill('udp')
+    await editor.getByRole('button', { name: w.addCondition }).click()
+    await type.nth(4).selectOption('dport')
+    await value.nth(4).fill('443')
+    await must.click()
+    await type.last().selectOption('Streaming')
+    const preview =
+      'domain(geosite:category-bank-cn, geosite:boc@!cn, geosite:synology, suffix:cn2gias.uk, suffix:sntp.uk, keyword:emby) && l4proto(udp) && dport(443) -> must_Streaming'
+    const negate = editor.getByRole('checkbox', { name: w.not, exact: true }).first()
+    await negate.check()
+    await expect(editor.locator('pre')).toHaveText(`!${preview}`)
+    await negate.uncheck()
+    await expect(editor.locator('pre')).toHaveText(preview)
+    await expect.poll(() => editor.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+    await apply.click()
+    const row = rows.filter({ hasText: 'boc@!cn' })
+    await expect(row.getByText(w.missing)).toHaveCount(0)
+    await expect(row.getByText('emby')).toBeVisible()
+    await row.getByRole('switch').click()
+    await dialog.getByRole('button', { name: actions.submit }).click()
+    await open.click()
+    await expect(row.getByRole('switch')).not.toBeChecked()
+    await row.getByTitle(w.edit).click()
+    await expect(must).toBeChecked()
+    await expect(editor.locator('pre')).toHaveText(`# ${preview}`)
+    await must.click()
+    await editor.getByRole('button', { name: w.removeAlternative }).first().click()
+    await value.first().fill('cn2gias.uk, sntp.uk')
+    await expect(editor.locator('pre')).toHaveText(
+      '# domain(suffix:cn2gias.uk, suffix:sntp.uk, keyword:emby) && l4proto(udp) && dport(443) -> Streaming',
+    )
+    await apply.click()
+    await rows.filter({ hasText: 'emby' }).getByRole('switch').click()
+    await expect(dialog.getByText(w.missing)).toHaveCount(0)
+  })
+})
+
+test.describe('Existing commented rules', () => {
+  test.use({ locale: 'en-US' })
+  test('import ordinary comments and disabled rules, edit and toggle without losing the source', async ({ page }) => {
+    const w = locales[1][1].routeEditor
+    await page.goto('/#/?panel=routing')
+    await page.getByRole('button', { name: 'Settings default', exact: true }).click()
+    const dialog = page.getByRole('dialog').first()
+    const editor = page.getByRole('dialog').last()
+    const advanced = dialog.getByRole('tab', { name: 'Advanced Mode' })
+    const simple = dialog.getByRole('tab', { name: 'Simple Mode' })
+    await advanced.click()
+    const code = dialog.locator('.monaco-editor').first()
+    await expect(code).toBeVisible({ timeout: 12000 })
+    await code.click()
+    await page.keyboard.press('Control+a')
+    const text = [
+      '# regular note -> Streaming',
+      '#domain(geosite:boc@!cn, geosite:synology) -> must_Streaming # bank',
+      'domain(geosite:category-ai-!cn, geosite:gfw) && l4proto(udp) && dport(443) -> block',
+      '# daed:off domain(suffix:a.test, keyword:video) -> direct',
+      'sip(192.0.2.10) -> must_missing',
+      'fallback: must_Gaming',
+    ]
+    // Firefox can deliver multiline insertText twice to Monaco's input.
+    for (const [index, line] of text.entries()) {
+      if (index) await page.keyboard.press('Enter')
+      await page.keyboard.insertText(line)
+    }
+    await expect(code.locator('.view-lines')).toContainText('must_Gaming')
+    await simple.click()
+    await expect(dialog.getByText('# regular note -> Streaming', { exact: true })).toBeVisible()
+    const rows = dialog.getByTestId('route-row')
+    await expect(rows).toHaveCount(5)
+    await expect(dialog.getByText(w.missing)).toHaveCount(1)
+    await expect(rows.nth(3)).toContainText(w.missing)
+    await expect(rows.first().getByRole('switch')).not.toBeChecked()
+    await expect(rows.nth(2).getByRole('switch')).not.toBeChecked()
+    await rows.first().getByTitle(w.edit).click()
+    await expect(editor.getByRole('checkbox', { name: w.must })).toBeChecked()
+    await expect(editor.getByRole('checkbox', { name: w.not, exact: true })).not.toBeChecked()
+    await editor.getByRole('combobox').last().selectOption('Gaming')
+    await expect(editor.locator('pre')).toHaveText('#domain(geosite:boc@!cn, geosite:synology) -> must_Gaming # bank')
+    await editor.getByRole('button', { name: w.apply, exact: true }).click()
+    await rows.first().getByRole('switch').click()
+    await expect(rows.first().getByRole('switch')).toBeChecked()
+    await expect(rows.first().getByRole('status')).toHaveCount(0)
+    await rows.last().getByTitle(w.edit).click()
+    await expect(editor.getByRole('checkbox', { name: w.must })).toBeChecked()
+    await editor.getByRole('checkbox', { name: w.must }).click()
+    await expect(editor.locator('pre')).toHaveText('fallback: Gaming')
+    await editor.getByRole('button', { name: w.apply, exact: true }).click()
+    await expect(rows.last()).not.toContainText('must_')
   })
 })
