@@ -1,182 +1,171 @@
-import type { RoutingRule, Upstream } from './types'
+import type { InlineProps } from './ECSModeField'
+import type { Targets } from './RuleTarget'
+import type { RoutingRule } from './types'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '~/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
 import { Input } from '~/components/ui/input'
-import { Label } from '~/components/ui/label'
+import { ECSOverride } from './ECSModeField'
+import { RuleTarget } from './RuleTarget'
 
-interface Props {
-  type: 'request' | 'response'
+interface Props extends Targets {
   rules: RoutingRule[]
-  upstreams: Upstream[]
-  resolvers: string[]
+  ecs?: InlineProps
   onChange: (rules: RoutingRule[]) => void
 }
 
-const REQUEST_MATCHER_SUGGESTIONS = ['qtype(A)', 'qtype(AAAA)', 'qtype(a,aaaa)']
+const requestSuggestions = ['qtype(A)', 'qtype(AAAA)', 'qtype(a,aaaa)', 'qname(geosite:youtube)']
+const responseSuggestions = ['upstream(asis)', 'ip(geoip:private)', 'ip(geoip:cn)', "ip(0.0.0.0/0,'::/0')"]
 
-const RESPONSE_MATCHER_SUGGESTIONS = [
-  ...REQUEST_MATCHER_SUGGESTIONS,
-  'upstream(asis)',
-  'ip(geoip:private)',
-  'ip(geoip:cn)',
-  "ip(0.0.0.0/0,'::/0')",
-]
-
-export function RoutingList({ type, rules, upstreams, resolvers, onChange }: Props) {
+export function RoutingList({ rules, ecs, onChange, ...targets }: Props) {
   const { t } = useTranslation()
-  const matcherSuggestions = type === 'request' ? REQUEST_MATCHER_SUGGESTIONS : RESPONSE_MATCHER_SUGGESTIONS
-
+  const { type, upstreams, resolvers } = targets
+  const request = type === 'request'
   const matcherId = useId()
-  const servers = [...new Set(upstreams.map((u) => u.name).filter(Boolean))]
-  const groups = [...new Set(resolvers)].filter((name) => !servers.includes(name))
-  const actions = type === 'request' ? ['asis', 'reject'] : ['accept', 'reject']
-  const choices = [
-    { label: t('dnsConfig.resolvers'), names: groups.filter((name) => !actions.includes(name)) },
-    { label: t('dnsConfig.upstreams'), names: servers.filter((name) => !actions.includes(name)) },
-    { label: t('dnsConfig.ruleActions'), names: actions },
-  ].filter(({ names }) => names.length)
+  const names = new Set([...upstreams.map((u) => u.name), ...resolvers].filter(Boolean))
+  const suggestions = request
+    ? requestSuggestions
+    : [...requestSuggestions, ...responseSuggestions, ...Array.from(names, (name) => `upstream(${name})`)]
+  const special = rules.filter((r) => r.matcher !== 'fallback')
+  const defaults = rules.filter((r) => r.matcher === 'fallback')
+  const defaultLabel = t(request ? 'dnsConfig.requestDefault' : 'dnsConfig.responseDefault')
+  const implicit = request ? 'asis' : 'accept'
 
-  const handleAdd = () => {
+  function add(matcher: string, target = '') {
     const next = [...rules]
-    const fallback = rules.findIndex((r) => r.matcher === 'fallback')
-    next.splice(fallback === -1 ? rules.length : fallback, 0, {
-      id: Date.now().toString() + Math.random(),
-      matcher: '',
-      target: '',
-    })
+    const index = rules.findIndex((r) => r.matcher === 'fallback')
+    next.splice(index < 0 ? next.length : index, 0, { id: newRuleId(), matcher, target })
+    onChange(next)
+  }
+  function update(rule: RoutingRule, patch: Partial<RoutingRule>) {
+    onChange(rules.map((r) => (r.id === rule.id ? { ...r, ...patch } : r)))
+  }
+  function move(rule: RoutingRule, index: number) {
+    const next = [...rules]
+    const from = next.indexOf(rule)
+    const to = next.indexOf(special[index])
+    if (to < 0) return
+    next[from] = special[index]
+    next[to] = rule
     onChange(next)
   }
 
-  const handleAddFallback = () => {
-    if (rules.some((r) => r.matcher === 'fallback')) return
-    onChange([
-      ...rules,
-      {
-        id: Date.now().toString() + Math.random(),
-        matcher: 'fallback',
-        target: '',
-      },
-    ])
-  }
-
-  const handleRemove = (id: string) => {
-    onChange(rules.filter((r) => r.id !== id))
-  }
-
-  const handleChange = (id: string, field: 'matcher' | 'target', value: string) => {
-    onChange(
-      rules.map((r) => {
-        if (r.id === id) {
-          return { ...r, [field]: value }
-        }
-        return r
-      }),
-    )
-  }
-
-  const hasFallback = rules.some((r) => r.matcher === 'fallback')
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label>{type === 'request' ? t('dnsConfig.requestRules') : t('dnsConfig.responseRules')}</Label>
-        <div className="flex flex-wrap gap-2">
-          {!hasFallback && (
-            <Button variant="outline" size="sm" onClick={handleAddFallback}>
-              <Plus className="mr-2 h-4 w-4" /> {t('dnsConfig.addFallback')}
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={handleAdd}>
-            <Plus className="mr-2 h-4 w-4" /> {t('dnsConfig.addRule')}
-          </Button>
-        </div>
-      </div>
-
-      <datalist id={matcherId}>
-        {matcherSuggestions.map((value) => (
-          <option key={value} value={value} />
-        ))}
-        {type === 'response' &&
-          [...groups, ...servers].map((name) => <option key={name} value={`upstream(${name})`} />)}
-      </datalist>
-      <div className="space-y-2">
-        {rules.map((rule) => (
-          <div
-            key={rule.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)_auto]"
-          >
-            <div className="min-w-0">
+  function row(rule: RoutingRule | undefined, index: number, fallback: boolean) {
+    const title = fallback ? defaultLabel : `${t('dnsConfig.targetPlaceholder')} ${index + 1}`
+    const name = rule?.target.trim() ?? ''
+    const invalid =
+      !!rule &&
+      (!name ||
+        (request &&
+          rule.ecs &&
+          rule.ecs.mode !== 'inherit' &&
+          (!names.has(name) || name === 'asis' || name === 'reject')))
+    const label = fallback ? defaultLabel : `${t('dnsConfig.ecsRule')} ${index + 1}`
+    return (
+      <div
+        key={fallback ? `default-${index}` : rule?.id}
+        className={fallback ? 'space-y-2 rounded-lg bg-muted/50 p-3' : 'min-w-0 space-y-2 rounded-lg border p-3'}
+        data-dns-row={fallback ? 'fallback' : type}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:items-center">
+            {fallback || !rule ? (
+              <span className="text-sm font-medium">{defaultLabel}</span>
+            ) : (
               <Input
-                placeholder={rule.matcher === 'fallback' ? 'fallback' : t('dnsConfig.matcherPlaceholder')}
-                value={rule.matcher === 'fallback' ? 'Fallback' : rule.matcher}
-                onChange={(e) => handleChange(rule.id, 'matcher', e.target.value)}
-                disabled={rule.matcher === 'fallback'}
-                className={rule.matcher === 'fallback' ? 'font-bold text-primary' : ''}
-                list={rule.matcher === 'fallback' ? undefined : matcherId}
+                placeholder={t('dnsConfig.matcherPlaceholder')}
+                aria-label={`${t('dnsConfig.matcherPlaceholder')} ${index + 1}`}
+                list={matcherId}
+                value={rule.matcher}
+                aria-invalid={!rule.matcher.trim()}
+                onChange={(e) => update(rule, { matcher: e.target.value })}
               />
-            </div>
-            <div className="hidden text-muted-foreground sm:block">→</div>
-            <div className="relative col-start-1 row-start-2 min-w-0 sm:col-start-auto sm:row-auto">
-              <Input
-                placeholder={t('dnsConfig.targetPlaceholder')}
-                className="pr-9"
-                value={rule.target}
-                onChange={(e) => handleChange(rule.id, 'target', e.target.value)}
-              />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+            )}
+            <RuleTarget
+              {...targets}
+              label={title}
+              value={rule?.target ?? ''}
+              invalid={!!invalid}
+              placeholder={fallback && !rule ? t('dnsConfig.implicit', { action: implicit }) : undefined}
+              onChange={(target) => (rule ? update(rule, { target }) : add('fallback', target))}
+            />
+          </div>
+          {rule && (
+            <div className="flex shrink-0 flex-col sm:flex-row">
+              {!fallback && (
+                <>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    className="absolute right-0.5 top-0.5"
-                    aria-label={t('dnsConfig.chooseTarget')}
+                    aria-label={t('dnsConfig.moveUp')}
+                    disabled={index === 0}
+                    onClick={() => move(rule, index - 1)}
+                  >
+                    <ChevronDown className="rotate-180" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t('dnsConfig.moveDown')}
+                    disabled={index === special.length - 1}
+                    onClick={() => move(rule, index + 1)}
                   >
                     <ChevronDown />
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-44 max-w-xs">
-                  {choices.map(({ label, names }, index) => (
-                    <div key={label}>
-                      {index > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuLabel className="text-muted-foreground">{label}</DropdownMenuLabel>
-                      {names.map((name) => (
-                        <DropdownMenuItem key={name} onSelect={() => handleChange(rule.id, 'target', name)}>
-                          <span className="truncate">{name}</span>
-                        </DropdownMenuItem>
-                      ))}
-                    </div>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                </>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-destructive"
+                aria-label={fallback ? t('dnsConfig.resetDefault') : t('dnsConfig.deleteRule')}
+                onClick={() => onChange(rules.filter((r) => r.id !== rule.id))}
+              >
+                <Trash2 />
+              </Button>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('dnsConfig.deleteRule')}
-              className="col-start-2 row-span-2 row-start-1 text-destructive hover:text-destructive sm:col-start-4 sm:row-span-1"
-              onClick={() => handleRemove(rule.id)}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        ))}
-        {rules.length === 0 && (
-          <div className="text-sm text-muted-foreground text-center py-4 border border-dashed rounded-md">
-            {t('dnsConfig.noRules')}
-          </div>
+          )}
+        </div>
+        {fallback && (
+          <p className="text-xs text-muted-foreground">
+            {t(request ? 'dnsConfig.requestHelp' : 'dnsConfig.responseHelp')}
+          </p>
+        )}
+        {rule && request && ecs && (
+          <ECSOverride
+            {...ecs}
+            label={label}
+            value={rule.ecs}
+            allowed={names.has(name) && name !== 'asis' && name !== 'reject'}
+            onChange={(value) => update(rule, { ecs: value })}
+          />
         )}
       </div>
+    )
+  }
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <datalist id={matcherId}>
+        {suggestions.map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
+      {row(defaults[0], 0, true)}
+      {defaults.slice(1).map((r, i) => row(r, i + 1, true))}
+      {special.map((r, i) => row(r, i, false))}
+      <Button type="button" variant="outline" size="sm" onClick={() => add('')}>
+        <Plus />
+        {t('dnsConfig.addRule')}
+      </Button>
     </div>
   )
+}
+
+function newRuleId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2)
 }
