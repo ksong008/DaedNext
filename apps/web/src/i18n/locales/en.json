@@ -310,6 +310,11 @@
     "invalid": "Check the format, for example {{example}}",
     "not": "NOT",
     "and": "AND",
+    "or": "OR",
+    "addAlternative": "Add alternative",
+    "removeAlternative": "Remove alternative",
+    "must": "Force destination (must)",
+    "geoTag": "The tag includes everything after @. For example, boc@!cn matches only entries tagged !cn. NOT negates the entire condition.",
     "addCondition": "Add condition",
     "removeCondition": "Remove condition",
     "enable": "Enable rule",
@@ -322,7 +327,6 @@
     "missing": "This destination is missing from the group list.",
     "actions": {
       "direct": "Direct",
-      "must_direct": "Force direct",
       "block": "Block"
     },
     "types": {

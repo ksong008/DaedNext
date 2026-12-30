@@ -1,16 +1,26 @@
 import type { ReactNode } from 'react'
-import type { Condition, Kind, Rule } from './conditions'
+import type { Condition, Kind, Match, Rule } from './conditions'
 import type { Row } from './document'
 import type { RoutingSimpleMode } from './templates'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
 import { Dialog, DialogContent, DialogTitle } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
-import { kindNames, kinds, literal, validCondition } from './conditions'
-import { actions, isAction, writeRule } from './document'
+import {
+  conditionOf,
+  domainKinds,
+  kindNames,
+  kinds,
+  literal,
+  matchesOf,
+  validCondition,
+  validMatch,
+} from './conditions'
+import { actions, destination, isAction, writeRule } from './document'
 import { buildRoutingTemplate, detectSimpleMode, modes } from './templates'
 
 function Choice({
@@ -93,12 +103,85 @@ interface RuleDialogProps {
 const macSeparator = /[\n,]/
 const blank: Condition = { kind: 'geosite', value: '', not: false }
 
+function MatchFields({ condition, onChange }: { condition: Condition; onChange: (c: Condition) => void }) {
+  const { t } = useTranslation()
+  const matches = matchesOf(condition)
+  const mixed = matches.length > 1
+  const replace = (next: Match[]) => onChange(conditionOf(next, condition.not))
+  const edit = (index: number, patch: Partial<Match>) =>
+    replace(matches.map((m, i) => (i === index ? { ...m, ...patch } : m)))
+  return (
+    <>
+      {matches.map((m, index) => (
+        <div key={index} className="min-w-0 space-y-2">
+          {index > 0 && <span className="block text-xs font-medium text-muted-foreground">{t('routeEditor.or')}</span>}
+          <div className="flex items-start gap-1">
+            <div className="grid flex-1 min-w-0 items-start gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+              <Choice
+                label={t('routeEditor.kind')}
+                value={m.kind}
+                onChange={(key) => edit(index, { kind: key as Kind })}
+              >
+                {(mixed ? domainKinds : kindNames).map((k) => (
+                  <option key={k} value={k}>
+                    {t(`routeEditor.types.${k}`)}
+                  </option>
+                ))}
+              </Choice>
+              <Input
+                label={t('routeEditor.value')}
+                value={m.value}
+                placeholder={kinds[m.kind][2]}
+                onChange={(e) => edit(index, { value: e.target.value })}
+                wrapperClassName="min-w-0"
+                error={m.value && !validMatch(m) ? t('routeEditor.invalid', { example: kinds[m.kind][2] }) : undefined}
+              />
+            </div>
+            {mixed && (
+              <Button
+                className="mt-6"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('routeEditor.removeAlternative')}
+                onClick={() => replace(matches.filter((_, i) => i !== index))}
+              >
+                <X />
+              </Button>
+            )}
+          </div>
+        </div>
+      ))}
+      {matches.some((m) => m.kind === 'geosite' && m.value.includes('@!')) && (
+        <p className="text-xs text-muted-foreground">{t('routeEditor.geoTag')}</p>
+      )}
+      {domainKinds.includes(condition.kind) && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            replace([...matches, { kind: condition.kind === 'keyword' ? 'suffix' : 'keyword', value: '' }])
+          }
+        >
+          <Plus />
+          {t('routeEditor.addAlternative')}
+        </Button>
+      )}
+    </>
+  )
+}
+
 export function RuleDialog({ row, fallback, groups, proxy, onCancel, onApply }: RuleDialogProps) {
   const { t } = useTranslation()
   const [conditions, setConditions] = useState(row?.rule?.conditions ?? (fallback ? [] : [blank]))
-  const [target, setTarget] = useState(row?.rule?.target ?? (fallback ? 'direct' : proxy))
+  const initial = destination(row?.rule?.target ?? (fallback ? 'direct' : proxy), fallback)
+  const [name, setName] = useState(initial.name)
+  const [must, setMust] = useState(initial.must)
+  const reserved = !fallback && (name === 'must_rules' || name === 'rules')
+  const target = must && !reserved ? `must_${name}` : name
   const rule = { conditions, target }
-  const options = [...new Set([...actions, ...groups, proxy, target])]
+  const options = [...new Set([...actions, ...groups, proxy, initial.name])].filter(
+    (option) => !option.startsWith('must_') || option === initial.name,
+  )
   const update = (index: number, patch: Partial<Condition>) =>
     setConditions(conditions.map((c, i) => (i === index ? { ...c, ...patch } : c)))
   const valid = conditions.every(validCondition)
@@ -135,29 +218,10 @@ export function RuleDialog({ row, fallback, groups, proxy, onCancel, onApply }: 
                   </Button>
                 )}
               </div>
-              <div className="grid items-start gap-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                <Choice
-                  label={t('routeEditor.kind')}
-                  value={c.kind}
-                  onChange={(key) => update(i, { kind: key as Kind })}
-                >
-                  {kindNames.map((k) => (
-                    <option key={k} value={k}>
-                      {t(`routeEditor.types.${k}`)}
-                    </option>
-                  ))}
-                </Choice>
-                <Input
-                  label={t('routeEditor.value')}
-                  value={c.value}
-                  placeholder={kinds[c.kind][2]}
-                  onChange={(e) => update(i, { value: e.target.value })}
-                  wrapperClassName="min-w-0"
-                  error={
-                    c.value && !validCondition(c) ? t('routeEditor.invalid', { example: kinds[c.kind][2] }) : undefined
-                  }
-                />
-              </div>
+              <MatchFields
+                condition={c}
+                onChange={(next) => setConditions(conditions.map((old, j) => (i === j ? next : old)))}
+              />
             </div>
           ))}
           <Button variant="outline" size="sm" onClick={() => setConditions([...conditions, blank])}>
@@ -166,13 +230,23 @@ export function RuleDialog({ row, fallback, groups, proxy, onCancel, onApply }: 
           </Button>
         </div>
       )}
-      <Choice label={t('routeEditor.target')} value={target} onChange={setTarget}>
-        {options.map((name) => (
-          <option value={name} key={name}>
-            {isAction(name) ? t(`routeEditor.actions.${name}`) : name}
-          </option>
-        ))}
-      </Choice>
+      <div className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <Choice label={t('routeEditor.target')} value={name} onChange={setName}>
+          {options.map((name) => (
+            <option value={name} key={name}>
+              {isAction(name) ? t(`routeEditor.actions.${name}`) : name}
+            </option>
+          ))}
+        </Choice>
+        <div className="sm:pb-2">
+          <Checkbox
+            label={t('routeEditor.must')}
+            checked={must && !reserved}
+            disabled={reserved}
+            onCheckedChange={(value) => setMust(value === true)}
+          />
+        </div>
+      </div>
       {row?.disabled && <p className="text-sm text-muted-foreground">{t('routeEditor.inactive')}</p>}
     </Editor>
   )

@@ -1,8 +1,17 @@
 import type { Condition, Rule } from './conditions'
 import { literal, parseCondition, renderCondition, scalar } from './conditions'
 
-export const disabledMarker = '# daed:off '
-export const actions = ['direct', 'must_direct', 'block'] as const
+const disabledMarker = '# '
+const commentPrefix = /^#+[ \t]*(?:daed:off[ \t]+)?/
+export const actions = ['direct', 'block'] as const
+
+// must_rules is a control action, not a group called "rules".
+export function destination(target: string, fallback = false) {
+  const special = !fallback && target === 'must_rules'
+  const must = !special && target.startsWith('must_') && target.length > 5
+  return { name: must ? target.slice(5) : target, must, special }
+}
+
 export function isAction(name: string): name is (typeof actions)[number] {
   return (actions as readonly string[]).includes(name)
 }
@@ -13,6 +22,7 @@ export interface Row {
   line: number
   rule?: Rule
   disabled?: boolean
+  prefix?: string
   // Source spans allow changing just the destination or just the expression.
   body?: string
   originalTarget?: string
@@ -68,12 +78,13 @@ export function parseDocument(text: string) {
   for (const row of rows) {
     const trimmed = row.raw.trimStart()
     const inside = !!quote || depth > 0
-    row.disabled = !inside && !pending && trimmed.startsWith(disabledMarker)
-    const source = row.disabled ? trimmed.slice(disabledMarker.length) : trimmed
-    if (!inside && !row.disabled && (!source || source.startsWith('#'))) {
-      row.note = source
+    const prefix = !inside && !pending ? commentPrefix.exec(trimmed)?.[0] : undefined
+    const source = prefix ? trimmed.slice(prefix.length) : trimmed
+    if (!inside && (!source || (!prefix && source.startsWith('#')))) {
+      row.note = trimmed
       continue
     }
+    row.disabled = !!prefix
     let i = 0
     for (; i < source.length; i++) {
       const c = source[i]
@@ -99,7 +110,10 @@ export function parseDocument(text: string) {
       quote = ''
       if (!row.rule || !row.rule.conditions.length) {
         row.rule = undefined
+        row.disabled = false
         row.note = trimmed
+      } else {
+        row.prefix = prefix
       }
     } else {
       pending = dangling.test(code.trimEnd())
@@ -127,7 +141,7 @@ export function writeRule(rule: Rule, row?: Row) {
   const expression = rule.conditions.length ? `${rule.conditions.map(renderCondition).join(' && ')} -> ` : 'fallback: '
   const body = same ? row.body : expression
   const target = old?.target === rule.target ? row?.originalTarget : literal(rule.target)
-  return indent + (row?.disabled ? disabledMarker : '') + body + target + (row?.tail ?? '')
+  return indent + (row?.disabled ? (row.prefix ?? disabledMarker) : '') + body + target + (row?.tail ?? '')
 }
 
 export type Change =
@@ -169,7 +183,7 @@ export function changeDocument(rows: Row[], change: Change) {
         case 'toggle':
           current.raw =
             indent +
-            (row.disabled ? row.raw.trimStart().slice(disabledMarker.length) : disabledMarker + row.raw.trimStart())
+            (row.disabled ? row.raw.trimStart().slice(row.prefix?.length) : disabledMarker + row.raw.trimStart())
           break
         case 'move': {
           if (change.to.block !== row.block || !rows.includes(change.to)) break
