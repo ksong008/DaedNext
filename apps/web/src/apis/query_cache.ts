@@ -63,6 +63,7 @@ export const webQueryKeys = {
   geodata: {
     status: () => rootKey(QUERY_KEY_GEODATA),
     settings: () => childKey(QUERY_KEY_GEODATA, 'settings'),
+    progress: () => childKey(QUERY_KEY_GEODATA, 'progress'),
   },
   node: {
     list: () => rootKey(QUERY_KEY_NODE),

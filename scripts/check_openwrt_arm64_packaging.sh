@@ -94,7 +94,7 @@ test -n "$rootfs"
 test -n "$output"
 test -n "$arch"
 test -n "$version"
-test "${scripts[*]}" = "post-install post-upgrade pre-deinstall"
+test "${scripts[*]}" = "pre-upgrade post-install post-upgrade pre-deinstall"
 test "$(cat "$rootfs/lib/upgrade/keep.d/daed")" = /etc/daed/
 test "$(cat "$rootfs/lib/apk/packages/daed.conffiles")" = /etc/config/daed
 config_hash="$(sha256sum <"$rootfs/etc/config/daed")"

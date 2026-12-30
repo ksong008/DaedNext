@@ -252,6 +252,18 @@ export interface ConfigResource {
 
 export type GeodataKind = 'geosite' | 'geoip'
 
+export interface GeodataProgress {
+  generation: number
+  phase: 'connecting' | 'downloading' | 'validating' | 'writing' | 'done' | 'failed'
+  bytes: number
+  total?: number | null
+  changed?: boolean
+  runtimeReloadRequired?: boolean
+  reason?: 'timeout' | 'invalid' | 'transfer'
+}
+
+export type GeodataJobs = Record<GeodataKind, GeodataProgress | null>
+
 export interface GeodataResource {
   available: boolean
   version: string

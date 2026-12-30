@@ -1,5 +1,7 @@
 import type {
+  GeodataJobs,
   GeodataKind,
+  GeodataProgress,
   GeodataSettingsView,
   GeodataSourceResource,
   GeodataUpdateResult,
@@ -56,7 +58,7 @@ export function useGeodataQuery() {
     queryKey: webQueryKeys.geodata.status(),
     queryFn: async ({ signal }): Promise<GeodataView> => apiClient.get<GeodataAPI>('/geodata', undefined, { signal }),
     enabled,
-    staleTime: Infinity,
+    staleTime: 0,
     gcTime: Infinity,
   })
 }
@@ -75,13 +77,55 @@ export function useGeodataSettingsQuery(enabled = true) {
   })
 }
 
+export function geodataRunning(job?: GeodataProgress | null) {
+  return !!job?.phase && job.phase !== 'done' && job.phase !== 'failed'
+}
+
+export function useGeodataProgressQuery() {
+  const apiClient = useAPIClient()
+  const enabled = useAuthenticatedQueryEnabled()
+  return useQuery({
+    queryKey: webQueryKeys.geodata.progress(),
+    queryFn: ({ signal }) =>
+      apiClient.get<GeodataJobs>('/geodata', { progress: 1 }, { signal, timeoutMs: 6000, suppressErrorToast: true }),
+    enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: ({ state }) =>
+      geodataRunning(state.data?.geosite) || geodataRunning(state.data?.geoip) ? (state.error ? 2500 : 600) : false,
+    refetchIntervalInBackground: false,
+    retry: 1,
+  })
+}
+
 export function useUpdateGeodataMutation() {
   const apiClient = useAPIClient()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (kind: GeodataKind) => apiClient.post<GeodataUpdateResult>(`/geodata/${kind}/update`),
-    onSuccess: (result) => {
+    mutationFn: (kind: GeodataKind) =>
+      apiClient.post<GeodataUpdateResult | { accepted: true; generation: number }>(
+        `/geodata/${kind}/update`,
+        undefined,
+        { async: 1 },
+        { suppressErrorToast: true, timeoutMs: 10000 },
+      ),
+    retry: false,
+    onSuccess: async (result, kind) => {
+      if ('accepted' in result) {
+        // An older poll must not finish the new job. Keep polling even when
+        // the very first refresh after acceptance loses its connection.
+        const key = webQueryKeys.geodata.progress()
+        await queryClient.cancelQueries({ queryKey: key, exact: true })
+        queryClient.setQueryData<GeodataJobs>(key, (current) => ({
+          geosite: null,
+          geoip: null,
+          ...current,
+          [kind]: { generation: result.generation, phase: 'connecting', bytes: 0 },
+        }))
+        return
+      }
       const updatedResource = result[result.updated]
       if (updatedResource) {
         queryClient.setQueryData<GeodataView | undefined>(webQueryKeys.geodata.status(), (current) =>

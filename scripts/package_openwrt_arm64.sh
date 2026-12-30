@@ -140,6 +140,7 @@ Source: https://github.com/ksong008/DaeNext
 Description: DaedNext Rust-native daemon for OpenWrt $package_arch with jemalloc.
 EOF
   printf '/etc/config/daed\n' >"$control_dir/conffiles"
+  install -m 0755 "$ROOT_DIR/install/package_before_install.sh" "$control_dir/preinst"
   install -m 0755 "$ROOT_DIR/install/openwrt/post-install.sh" "$control_dir/postinst"
   install -m 0755 "$ROOT_DIR/install/openwrt/pre-remove.sh" "$control_dir/prerm"
 
@@ -162,6 +163,7 @@ build_apk() {
 
   rm -rf "$scripts_dir"
   mkdir -p "$scripts_dir"
+  install -m 0755 "$ROOT_DIR/install/package_before_install.sh" "$scripts_dir/pre-upgrade"
   install -m 0755 "$ROOT_DIR/install/openwrt/post-install.sh" "$scripts_dir/post-install"
   install -m 0755 "$ROOT_DIR/install/openwrt/post-install.sh" "$scripts_dir/post-upgrade"
   install -m 0755 "$ROOT_DIR/install/openwrt/pre-remove.sh" "$scripts_dir/pre-deinstall"
@@ -187,6 +189,7 @@ build_apk() {
       --info depends:ca-bundle \
       --info maintainer:'DaedNext Maintainers <noreply@github.com>' \
       --info url:https://github.com/ksong008/DaeNext \
+      --script pre-upgrade:"$scripts_dir/pre-upgrade" \
       --script post-install:"$scripts_dir/post-install" \
       --script post-upgrade:"$scripts_dir/post-upgrade" \
       --script pre-deinstall:"$scripts_dir/pre-deinstall"
