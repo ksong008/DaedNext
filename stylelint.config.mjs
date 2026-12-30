@@ -1,6 +1,6 @@
 export default {
   rules: {
-    'at-rule-no-unknown': [true, { ignoreAtRules: ['apply', 'theme', 'custom-variant'] }],
+    'at-rule-no-unknown': [true, { ignoreAtRules: ['apply', 'theme', 'custom-variant', 'source'] }],
     'block-no-empty': true,
     'color-no-invalid-hex': true,
     'comment-no-empty': true,

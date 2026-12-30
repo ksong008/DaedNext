@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
     if (location.hash.includes('filters')) {
       const dual = row(8, 12, null)
       dual.alive = true
-      dual.familyResults[1] = { ...dual.familyResults[1], alive: true, status: 'ok', latencyMs: 22 }
+      Object.assign(dual.familyResults[1], { alive: true, status: 'ok', latencyMs: 22 })
       rows.push(row(4, 4, 65), row(6, 4, 65), dual, row(10, 2000, 1), row(12, 10, 0))
     }
     const session = () => ({
