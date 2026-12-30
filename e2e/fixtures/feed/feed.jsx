@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
+import { Toaster } from 'sonner'
 import { useTrafficOverviewQuery } from '~/apis/resources/runtime'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { APIClientProvider } from '~/contexts'
@@ -39,6 +40,22 @@ const runtime = (n) => ({
   samples: [],
 })
 let items = [entry(20)]
+if (location.search === '?share') {
+  items[0].fields = {
+    category: 'tcp',
+    event: 'tcp_connection_finished',
+    outcome: 'ok',
+    stage: 'close',
+    elapsed_ms: '561',
+    peer: '192.0.2.33:59638',
+    ip: '198.51.100.7:443',
+    mac: '00:11:22:33:44:55',
+    dialer: '__daed_node_725',
+    sniffed: 'www.example.com',
+    outbound: 'ai',
+    detail: 'PRIVATE',
+  }
+}
 let reads = 0
 let max = 0
 const client = {
@@ -146,7 +163,8 @@ async function mount() {
             <>
               <Traffic />
               <div style={{ height: 700 }}>
-                <LogResource nodes={[]} subscriptionNodes={[]} subscriptions={[]} />
+                <Toaster />
+                <LogResource nodes={[{ id: '725', name: 'US node' }]} subscriptionNodes={[]} subscriptions={[]} />
               </div>
             </>
           )}
