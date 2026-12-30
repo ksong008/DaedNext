@@ -56,6 +56,7 @@ export function Routing() {
     }
   }, [groupsQuery?.groups])
 
+  const groupNames = useMemo(() => groupsQuery?.groups.map((group) => group.name) ?? [], [groupsQuery?.groups])
   const proxyGroupName = useMemo(() => {
     const defaultGroup = groupsQuery?.groups?.find((g) => g.id === defaultGroupID)
     return defaultGroup?.name || DEFAULT_GROUP_NAME
@@ -77,6 +78,7 @@ export function Routing() {
               <Button
                 variant="ghost"
                 size="xs"
+                aria-label={`${t('actions.settings')} ${routing.name}`}
                 onClick={() => {
                   updateRoutingFormModalRef.current?.setEditingID(routing.id)
 
@@ -111,6 +113,7 @@ export function Routing() {
         onClose={closeCreateRoutingFormModal}
         configType="routing"
         proxyGroupName={proxyGroupName}
+        groups={groupNames}
         handleSubmit={async (values) => {
           await createRoutingMutation.mutateAsync({
             name: values.name,
@@ -126,6 +129,7 @@ export function Routing() {
         onClose={closeUpdateRoutingFormModal}
         configType="routing"
         proxyGroupName={proxyGroupName}
+        groups={groupNames}
         handleSubmit={async (values) => {
           if (updateRoutingFormModalRef.current) {
             await updateRoutingMutation.mutateAsync({

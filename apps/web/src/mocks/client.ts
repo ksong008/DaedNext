@@ -60,6 +60,7 @@ const subscriptionNodeIDPattern = /^sub(\d+)-node-(\d+)$/
 const groupNodesPathPattern = /^\/groups\/([^/]+)\/nodes$/
 const groupSubscriptionsPathPattern = /^\/groups\/([^/]+)\/subscriptions$/
 const fixedAckPattern = /^\/groups\/([^/]+)\/fixed\/ack$/
+const routingPathPattern = /^\/routings\/(\d+)$/
 const groupPathPattern = /^\/groups\/([^/]+)$/
 const subscriptionRefreshPathPattern = /^\/subscriptions\/([^/]+)\/refresh$/
 const geodataSettingsPathPattern = /^\/geodata\/(geosite|geoip)\/settings$/
@@ -1053,6 +1054,22 @@ export class MockAPIClient implements APIClientInterface {
       return { id: numericID(group.id), pendingWarning: null } as T
     }
 
+    if (method === 'POST' && path === '/routings') {
+      const { name, routing } = body as { name: string; routing: string }
+      const id = Date.now()
+      mockRoutings.routings.push({ id: String(id), name, selected: false, routing: { string: routing } })
+      return { id } as T
+    }
+    const routingMatch = path.match(routingPathPattern)
+    if (method === 'PUT' && routingMatch) {
+      const id = Number(routingMatch[1])
+      const item = mockRoutings.routings.find((r) => numericID(r.id) === id)
+      if (!item) throw new Error('Unknown routing')
+      const input = body as { name?: string; routing?: string }
+      if (input.routing !== undefined) item.routing = { string: input.routing }
+      if (input.name !== undefined) item.name = input.name
+      return { id } as T
+    }
     const groupMatch = path.match(groupPathPattern)
     if (method === 'PUT' && groupMatch) {
       const group = findMockGroup(groupMatch[1])
