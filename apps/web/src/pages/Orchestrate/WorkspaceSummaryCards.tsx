@@ -1,6 +1,7 @@
 import type {
   ConfigResource,
   GeodataKind,
+  GeodataProgress,
   GeodataResource,
   GeodataSettingsView,
   GeodataView,
@@ -11,13 +12,15 @@ import type {
   SectionSummaryResource,
   SubscriptionSummaryResource,
 } from '~/apis/types'
+import { useQueryClient } from '@tanstack/react-query'
 import { CloudCog, Map as MapIcon, Pencil, RefreshCw, Settings } from 'lucide-react'
-import { memo, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useGeodataSettingsQuery, useUpdateGeodataMutation, useUpdateGeodataSourceMutation } from '~/apis'
+import { webQueryKeys } from '~/apis/query_cache'
+import { geodataRunning, useGeodataProgressQuery } from '~/apis/resources/geodata'
 import { NodeProtocolBadge } from '~/components/NodeProtocolBadge'
-
 import { Badge, LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
@@ -29,6 +32,7 @@ import { cn } from '~/lib/utils'
 import { fallbackEndpoint } from '~/utils/dnsAddress'
 import { hasDefaultRoutes, interfaceAddresses } from '~/utils/interfaces'
 import { cardLatency, getNodeLatencyCardTone } from '~/utils/node_display'
+import { geodataProgressText, GeodataRing } from './GeodataProgress'
 import { tcpGroupHealth } from './pool_status'
 
 const summaryActionButtonClassName =
@@ -277,6 +281,8 @@ function SummaryGeodataCard({
   settingsLabel,
   updateLabel,
   updating,
+  progress,
+  reconnecting,
   disabled,
   settingsDisabled,
   onOpenSettings,
@@ -291,12 +297,18 @@ function SummaryGeodataCard({
   settingsLabel: string
   updateLabel: string
   updating?: boolean
+  progress?: GeodataProgress | null
+  reconnecting?: boolean
   disabled?: boolean
   settingsDisabled?: boolean
   onOpenSettings?: (kind: GeodataKind) => void
   onUpdate?: (kind: GeodataKind) => void | Promise<void>
 }) {
   const formatter = useMemo(() => new Intl.NumberFormat(), [])
+  const { t } = useTranslation()
+  const busy = updating || geodataRunning(progress)
+  const active = geodataRunning(progress) ? (progress ?? null) : null
+  const label = busy ? geodataProgressText(active, t, reconnecting) : ''
   const itemCount = kind === 'geosite' ? data?.ruleCount : data?.cidrCount
   const valueOrDash = (value?: number) => (typeof value === 'number' ? formatter.format(value) : '—')
 
@@ -316,7 +328,7 @@ function SummaryGeodataCard({
               size="icon-sm"
               className={geodataActionButtonClassName}
               aria-label={settingsLabel}
-              disabled={settingsDisabled}
+              disabled={settingsDisabled || busy}
               onClick={() => onOpenSettings?.(kind)}
             >
               <Settings className={geodataActionIconClassName} />
@@ -331,14 +343,14 @@ function SummaryGeodataCard({
               variant="ghost"
               size="icon-sm"
               className={geodataActionButtonClassName}
-              aria-label={updateLabel}
-              disabled={disabled || updating}
+              aria-label={busy ? label : updateLabel}
+              disabled={disabled || busy}
               onClick={() => void onUpdate?.(kind)}
             >
-              <RefreshCw className={cn(geodataActionIconClassName, updating && 'animate-spin')} />
+              {busy ? <GeodataRing job={active} label={label} /> : <RefreshCw className={geodataActionIconClassName} />}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{updateLabel}</TooltipContent>
+          <TooltipContent>{busy ? label : updateLabel}</TooltipContent>
         </Tooltip>
       </div>
       <div className="min-w-0">
@@ -346,10 +358,18 @@ function SummaryGeodataCard({
       </div>
       <div className="space-y-1.5 text-xs">
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
-          <span className="text-muted-foreground">{versionLabel}</span>
-          <strong className="min-w-0 truncate text-right text-sm font-semibold leading-none text-foreground">
-            {data?.version || '—'}
-          </strong>
+          {busy ? (
+            <span role="status" title={label} className="col-span-2 truncate font-medium text-primary tabular-nums">
+              {label}
+            </span>
+          ) : (
+            <>
+              <span className="text-muted-foreground">{versionLabel}</span>
+              <strong className="min-w-0 truncate text-right text-sm font-semibold leading-none text-foreground">
+                {data?.version || '—'}
+              </strong>
+            </>
+          )}
         </div>
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
           <span className="text-muted-foreground">{categoryLabel}</span>
@@ -683,7 +703,43 @@ export const WorkspaceSummaryCards = memo(
     const geodataSettingsQuery = useGeodataSettingsQuery(false)
     const updateGeodataMutation = useUpdateGeodataMutation()
     const updateGeodataSourceMutation = useUpdateGeodataSourceMutation()
-    const [updatingGeodataKind, setUpdatingGeodataKind] = useState<GeodataKind | null>(null)
+    const jobs = useGeodataProgressQuery()
+    const queryClient = useQueryClient()
+    const watchedRef = useRef(new Map<GeodataKind, number>())
+    const updatingGeodataKind = updateGeodataMutation.isPending ? updateGeodataMutation.variables : undefined
+    useEffect(() => {
+      if (!jobs.data || jobs.isFetching || jobs.isError) return
+      for (const kind of ['geosite', 'geoip'] as const) {
+        const job = jobs.data[kind]
+        if (job && geodataRunning(job)) {
+          watchedRef.current.set(kind, job.generation)
+          continue
+        }
+        const expected = watchedRef.current.get(kind)
+        if (!watchedRef.current.delete(kind)) continue
+        void queryClient.invalidateQueries({ queryKey: webQueryKeys.geodata.status(), exact: true })
+        void queryClient.invalidateQueries({ queryKey: webQueryKeys.general.state() })
+        if (!job?.phase || job.generation !== expected) {
+          toast.error(t('workspaceSummary.geoInterrupted'))
+        } else if (job.phase === 'failed') {
+          toast.error(
+            job.reason === 'invalid'
+              ? t('workspaceSummary.geoInvalid')
+              : job.reason === 'timeout'
+                ? t('workspaceSummary.geoTimeout')
+                : t('workspaceSummary.geoFailed'),
+          )
+        } else {
+          toast.success(
+            job.changed === false
+              ? t('workspaceSummary.geoUnchanged')
+              : job.runtimeReloadRequired
+                ? t('workspaceSummary.geodataUpdateNeedsReload')
+                : t('workspaceSummary.geodataUpdateSuccess'),
+          )
+        }
+      }
+    }, [jobs.data, jobs.isFetching, jobs.isError, queryClient, t])
     const [geodataSettingsKind, setGeodataSettingsKind] = useState<GeodataKind | null>(null)
     const [geodataSourceUrl, setGeodataSourceUrl] = useState('')
     const [geodataSourceUseProxy, setGeodataSourceUseProxy] = useState(false)
@@ -792,19 +848,27 @@ export const WorkspaceSummaryCards = memo(
       return formatInterfaceSummary(lanInterfaceItems)
     }, [interfaces, selectedConfig?.global.lanInterface])
     const updateGeodata = async (kind: GeodataKind) => {
-      setUpdatingGeodataKind(kind)
       try {
         const result = await updateGeodataMutation.mutateAsync(kind)
-        toast.success(
-          result.runtimeReloadRequired
-            ? t('workspaceSummary.geodataUpdateNeedsReload')
-            : t('workspaceSummary.geodataUpdateSuccess'),
-        )
+        if (!('accepted' in result)) {
+          toast.success(
+            result.runtimeReloadRequired
+              ? t('workspaceSummary.geodataUpdateNeedsReload')
+              : t('workspaceSummary.geodataUpdateSuccess'),
+          )
+          return
+        }
+        watchedRef.current.set(kind, result.generation)
       } catch {
-        toast.error(t('error'))
-      } finally {
-        setUpdatingGeodataKind(null)
+        // A lost acknowledgement or another tab can leave a live job.
+        const latest = await jobs.refetch()
+        if (!geodataRunning(latest.data?.[kind])) {
+          void queryClient.invalidateQueries({ queryKey: webQueryKeys.geodata.status(), exact: true })
+          toast.error(t('workspaceSummary.geoUnconfirmed'))
+        }
+        return
       }
+      await jobs.refetch()
     }
     const openGeodataSettings = async (kind: GeodataKind) => {
       const { data, isError } = await geodataSettingsQuery.refetch()
@@ -905,6 +969,8 @@ export const WorkspaceSummaryCards = memo(
                 settingsLabel={t('workspaceSummary.geositeSourceSettings')}
                 updateLabel={t('workspaceSummary.updateGeosite')}
                 updating={updatingGeodataKind === 'geosite'}
+                progress={jobs.data?.geosite}
+                reconnecting={jobs.isError}
                 disabled={updateGeodataMutation.isPending}
                 settingsDisabled={geodataSettingsQuery.isFetching}
                 onOpenSettings={(kind) => void openGeodataSettings(kind)}
@@ -920,6 +986,8 @@ export const WorkspaceSummaryCards = memo(
                 settingsLabel={t('workspaceSummary.geoipSourceSettings')}
                 updateLabel={t('workspaceSummary.updateGeoip')}
                 updating={updatingGeodataKind === 'geoip'}
+                progress={jobs.data?.geoip}
+                reconnecting={jobs.isError}
                 disabled={updateGeodataMutation.isPending}
                 settingsDisabled={geodataSettingsQuery.isFetching}
                 onOpenSettings={(kind) => void openGeodataSettings(kind)}

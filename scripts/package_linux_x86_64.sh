@@ -47,6 +47,7 @@ package_flavor() {
   require_file "$PACKAGE_GEODATA_DIR/geosite.dat"
   require_file "$ROOT_DIR/install/daed.service"
   require_file "$ROOT_DIR/install/daed.desktop"
+  require_file "$ROOT_DIR/install/package_before_install.sh"
   require_file "$ROOT_DIR/install/package_after_install.sh"
   require_file "$ROOT_DIR/install/package_before_remove.sh"
   require_file "$ROOT_DIR/install/package_after_remove.sh"
@@ -94,6 +95,7 @@ package_flavor() {
     --license 'MIT AGPL' \
     --depends ca-certificates \
     --package "$package_base.deb" \
+    --before-install "$ROOT_DIR/install/package_before_install.sh" \
     --after-install "$ROOT_DIR/install/package_after_install.sh" \
     --before-remove "$ROOT_DIR/install/package_before_remove.sh" \
     --after-remove "$ROOT_DIR/install/package_after_remove.sh" \
@@ -111,6 +113,7 @@ package_flavor() {
     --depends ca-certificates \
     --rpm-attr '750,root,root:/etc/daed' \
     --package "$package_base.rpm" \
+    --before-install "$ROOT_DIR/install/package_before_install.sh" \
     --after-install "$ROOT_DIR/install/package_after_install.sh" \
     --before-remove "$ROOT_DIR/install/package_before_remove.sh" \
     --after-remove "$ROOT_DIR/install/package_after_remove.sh" \
