@@ -1079,6 +1079,13 @@
     "tip": "Press ? anywhere to show this dialog"
   },
   "dnsConfig": {
+    "probePath": "When a group or node is selected, HTTPS probes use that egress without re-routing by probe hostname. Automatic mode follows the DNS upstream’s egress.",
+    "nodeMode": "Use a node",
+    "groupMode": "Use a proxy group",
+    "noTargets": "No options available. Check your groups and members.",
+    "noMatch": "No matches",
+    "filterTargets": "Search by name or ID",
+    "pickTarget": "Select a target",
     "locate": "Check highlighted fields · Show error",
     "cacheSummary": "· {{ttl}} s / {{stale}} s",
     "cacheTitle": "Cache and stale answers",
@@ -1103,7 +1110,7 @@
     "ecsIntro": "Override the source on an upstream or request rule. Rules take precedence and otherwise inherit the upstream setting.",
     "ecsLocal": "Local direct egress",
     "ecsGroup": "Proxy group name",
-    "ecsNode": "Node ID",
+    "ecsNode": "Node name and ID",
     "ecsRule": "Request rule",
     "ecsInvalidTarget": "Choose an upstream or a named resolver and check the ECS target name.",
     "ecsMissingBlock": "Configure the ECS switch and default policy first.",

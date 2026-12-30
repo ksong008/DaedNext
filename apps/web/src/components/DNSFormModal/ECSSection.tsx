@@ -79,6 +79,7 @@ export function ECSSection({
                   <Input
                     key={key}
                     label={t(key === 'direct_probe' ? 'dnsConfig.ecsDirect' : 'dnsConfig.ecsProxy')}
+                    description={key === 'proxy_probe' ? t('dnsConfig.probePath') : undefined}
                     data-probe={key}
                     placeholder="https://echo.example/ip"
                     autoComplete="off"
