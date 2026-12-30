@@ -1,4 +1,4 @@
-import type { ECSReferences, ECSSettings } from './ecs'
+import type { ECSMode, ECSReferences, ECSSettings } from './ecs'
 import type { DNSConfig } from './types'
 import { useTranslation } from 'react-i18next'
 import { Input } from '~/components/ui/input'
@@ -13,11 +13,11 @@ export function ECSSection({
 }: {
   references?: ECSReferences | null
   config: DNSConfig
-  onChange: (config: DNSConfig) => void
+  onChange: (config: DNSConfig, selection?: ECSMode) => void
 }) {
   const { t } = useTranslation()
   const ecs = config.ecs ?? defaultECS()
-  const update = (value: Partial<ECSSettings>) => onChange({ ...config, ecs: { ...ecs, ...value } })
+  const update = (value: Partial<ECSSettings>) => onChange({ ...config, ecs: { ...ecs, ...value } }, value.default)
   const issue = ecsIssue(config)
   const modes = [ecs.default, ...[...config.upstreams, ...config.requestRules].map((u) => u.ecs)]
   const auto = modes.some((m) => m?.mode === 'auto')

@@ -1,3 +1,4 @@
+import type { ECSMode } from './ecs'
 import type { InlineProps } from './ECSModeField'
 import type { Upstream } from './types'
 import { Plus, Trash2 } from 'lucide-react'
@@ -11,7 +12,7 @@ const ecsTag = /^[\w.-]+$/
 interface Props {
   ecs: InlineProps
   upstreams: Upstream[]
-  onChange: (upstreams: Upstream[]) => void
+  onChange: (upstreams: Upstream[], selection?: ECSMode) => void
   label?: string
   addLabel?: string
   emptyLabel?: string
@@ -106,7 +107,12 @@ export function UpstreamList({
               allowed={!!upstream.name.trim()}
               label={upstream.name}
               value={upstream.ecs}
-              onChange={(value) => onChange(upstreams.map((u) => (u.id === upstream.id ? { ...u, ecs: value } : u)))}
+              onChange={(value) =>
+                onChange(
+                  upstreams.map((u) => (u.id === upstream.id ? { ...u, ecs: value } : u)),
+                  value,
+                )
+              }
             />
           </div>
         ))}

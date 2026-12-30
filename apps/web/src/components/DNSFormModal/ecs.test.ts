@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDNSFormDocument } from './document'
+import { withProxyProbe } from './ecs'
 import { generateDNSConfig, parseDNSConfig } from './parser'
 import { changeDnsNames } from './resolvers'
 import { validateDNSFormValues } from './validation'
@@ -56,6 +57,42 @@ describe('eCS', () => {
       expect(doc.mode).toBe('code')
       expect(doc.document.text).toBe(text)
     }
+  })
+})
+
+describe('proxy probe suggestions', () => {
+  const enabled = input("enabled: 'true'")
+  const selected = { mode: 'proxy_group', prefixes: 'media' } as const
+
+  it.each(['proxy_group', 'node'] as const)('fills an empty URL for %s and serializes it once', (mode) => {
+    const original = parseDNSConfig(enabled)
+    const result = withProxyProbe(original, { mode, prefixes: '' })
+    expect(original.ecs?.proxy_probe).toBe('')
+    expect(result.ecs?.direct_probe).toBe('')
+    expect(withProxyProbe(result, selected)).toBe(result)
+    const text = generateDNSConfig(result)
+    expect(text.match(/proxy_probe:/g)).toHaveLength(1)
+    expect(parseDNSConfig(text).ecs?.proxy_probe).toBe('https://icanhazip.com/')
+    expect(validateDNSFormValues({ name: 'dns', text }).text).toBe('bootstrapRequired')
+  })
+
+  it('retains existing URLs and leaves disabled or missing ECS alone', () => {
+    for (const text of [
+      base,
+      input("enabled: 'false'"),
+      input("enabled: 'true'\nproxy_probe: 'https://echo.example/ip'"),
+    ]) {
+      const config = parseDNSConfig(text)
+      expect(withProxyProbe(config, selected)).toBe(config)
+    }
+  })
+
+  it('does not repair imported or cleared URLs on unrelated edits', () => {
+    const config = parseDNSConfig(input("enabled: 'true'\ndefault: 'proxy_group:media'"))
+    expect(withProxyProbe(config)).toBe(config)
+    for (const mode of ['inherit', 'auto', 'off', 'manual', 'direct'] as const)
+      expect(withProxyProbe(config, { mode, prefixes: '' })).toBe(config)
+    expect(generateDNSConfig(config)).not.toContain('proxy_probe')
   })
 })
 

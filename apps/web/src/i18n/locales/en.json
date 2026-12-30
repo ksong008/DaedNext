@@ -1079,7 +1079,7 @@
     "tip": "Press ? anywhere to show this dialog"
   },
   "dnsConfig": {
-    "probePath": "When a group or node is selected, HTTPS probes use that egress without re-routing by probe hostname. Automatic mode follows the DNS upstream’s egress.",
+    "probePath": "Selecting a group or node fills in icanhazip.com if the URL is blank. You can change it. Probes use the selected egress. Automatic mode follows the DNS upstream’s egress.",
     "ttlBadSeconds": "Enter a valid integer duration in seconds.",
     "ttlDuplicate": "Duplicate domain. Case and trailing dots are ignored.",
     "ttlBadDomain": "Enter a domain without a scheme or path.",
