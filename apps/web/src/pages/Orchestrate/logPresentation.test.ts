@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { buildLogNodeNames, exportLogs, levelNotice, outsideCapture, presentLog } from './logPresentation'
+import { buildLogNodeNames, levelNotice, outsideCapture, presentLog } from './logPresentation'
+import { exportLogs } from './logSharing'
 const row = {
   id: 2,
   ts: '2026-12-28T22:11:22+08:00',
@@ -34,7 +35,7 @@ it('shows the client in daily mode and omits missing process data', () => {
   }
 })
 it('uses the alias, then subscription name, disambiguates duplicates and handles missing nodes', () => {
-  const names = buildLogNodeNames(
+  const { display: names } = buildLogNodeNames(
     [
       { id: '1', tag: ' Custom ', name: 'original' },
       { id: '2', name: 'Same' },
@@ -61,7 +62,8 @@ it('uses the alias, then subscription name, disambiguates duplicates and handles
       /PRIVATE|__daed|5353|fd00|original|Custom|Same|订阅节点|site.example|node-7/,
     )
     expect(
-      JSON.parse(exportLogs([input], '1', { category: 'all', level: 'all', searched: false }, false)).items[0],
+      JSON.parse(exportLogs([input], '1', { category: 'all', level: 'all', searched: false }, false, { strict: true }))
+        .items[0],
     ).toEqual(masked)
   }
   expect(presentLog({ ...row, fields: { dialer: 'direct', node_tag: 'my-proxy' } }, false, names).fields).toEqual({
@@ -70,7 +72,7 @@ it('uses the alias, then subscription name, disambiguates duplicates and handles
   })
 })
 it('never substitutes links or credentials for a name and suppresses unsafe identity fields', () => {
-  const names = buildLogNodeNames([
+  const { display: names } = buildLogNodeNames([
     { id: '5', name: 'proxy://private.example', tag: 'password=private' },
     { id: '6', name: 'safe', tag: 'Authorization: Bearer private' },
     { id: '7', name: '__daed_node_8' },
@@ -85,8 +87,8 @@ it('never substitutes links or credentials for a name and suppresses unsafe iden
   expect(presentLog({ ...row, fields }, false, names).fields).toEqual({ dialer: 'Node #5', node_tag: 'safe' })
   expect(names.has('7')).toBe(false)
 })
-it('exports only the strict projection, with no raw fields or search text', () => {
-  const exported = exportLogs([row], '7', { category: 'dns', level: 'warn+', searched: true }, false)
+it('exports the strict projection when privacy masking is enabled, with no raw fields or search text', () => {
+  const exported = exportLogs([row], '7', { category: 'dns', level: 'warn+', searched: true }, false, { strict: true })
   expect(exported).not.toMatch(/PRIVATE|fd00|node-7|site.example|op-14/)
   expect(JSON.parse(exported).items).toEqual([presentLog(row, true)])
   expect(exported).toContain('timeout')
@@ -98,7 +100,7 @@ it('distinguishes stored history from ongoing capture', () => {
 })
 
 it('disambiguates by subscription before id without exposing private subscription URLs', () => {
-  const names = buildLogNodeNames(
+  const { display: names } = buildLogNodeNames(
     [],
     [
       { id: '1', name: 'Tokyo', subscriptionID: '1' },
@@ -135,7 +137,7 @@ it('disambiguates by subscription before id without exposing private subscriptio
       { id: '2', tag: 'B' },
     ],
   )
-  expect([...uniqueSources.values()]).toEqual(['Paris (A)', 'Paris (B)'])
+  expect([...uniqueSources.display.values()]).toEqual(['Paris (A)', 'Paris (B)'])
 })
 
 it('distinguishes detailed history from new captures and explains DNS requirements', () => {

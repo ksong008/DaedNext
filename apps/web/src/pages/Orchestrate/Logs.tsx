@@ -2,8 +2,9 @@ import type { CSSProperties } from 'react'
 import type { LogEntry, NodeResource, SubscriptionSummaryResource } from '~/apis'
 import { useStore } from '@nanostores/react'
 import { FileText, RefreshCw, Search, Settings2, Trash2 } from 'lucide-react'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   useClearLogsMutation,
   useLogSettingsQuery,
@@ -17,10 +18,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '~/components/ui/input'
 import { Select } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { Textarea } from '~/components/ui/textarea'
 import { SimpleTooltip } from '~/components/ui/tooltip'
 import { cn } from '~/lib/utils'
 import { endpointURLAtom, tokenAtom } from '~/store'
-import { buildLogNodeNames, categories, exportLogs, levelNotice, outsideCapture, presentLog } from './logPresentation'
+import { copyLog } from './copyLog'
+import { buildLogNodeNames, categories, levelNotice, outsideCapture, presentLog } from './logPresentation'
+import { exportLogs, shareLog } from './logSharing'
 import { useLogFeed } from './useLogFeed'
 
 const runtimeLevelOptions = ['error', 'warn', 'info', 'debug', 'trace'] as const
@@ -74,10 +78,11 @@ interface LogEntryProps {
   entry: LogEntry
   strict: boolean
   historical: boolean
+  onCopy: (entry: LogEntry) => void
   nodeNames: ReadonlyMap<string, string>
 }
 
-const LogEntryItem = memo(({ entry, strict, historical, nodeNames }: LogEntryProps) => {
+const LogEntryItem = memo(({ entry, strict, historical, nodeNames, onCopy }: LogEntryProps) => {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const shown = presentLog(entry, strict, nodeNames, t('logs.fields.dialer'))
@@ -126,11 +131,7 @@ const LogEntryItem = memo(({ entry, strict, historical, nodeNames }: LogEntryPro
         <div className="border-t p-3">
           <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
             <span>{shown.ts}</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void navigator.clipboard?.writeText(JSON.stringify(presentLog(entry, true)))}
-            >
+            <Button size="sm" variant="outline" onClick={() => onCopy(entry)}>
               {t('logs.copy')}
             </Button>
             {f.truncated === 'true' && <strong>{t('logs.truncated')}</strong>}
@@ -211,12 +212,24 @@ export function LogResource({ nodes, subscriptionNodes, subscriptions }: LogReso
   const summary = logsQuery.data?.lastExitSummary
   const summaryKey =
     summary && JSON.stringify([endpointURL, generation, summary.ts, summary.stage, summary.errorCode, summary.opId])
+  const sharing = useMemo(() => ({ strict, nodeName: nodeNames.sharedName }), [strict, nodeNames])
+  const [manualCopy, setManualCopy] = useState<{ text: string; strict: boolean }>()
+  const copyFieldRef = useRef<HTMLTextAreaElement>(null)
+  const copy = useCallback(
+    async (entry: LogEntry) => {
+      const text = JSON.stringify(shareLog(entry, sharing), null, 2)
+      if (await copyLog(text)) toast.success(t('logs.copied'))
+      else setManualCopy({ text, strict: sharing.strict })
+    },
+    [sharing, t],
+  )
   const download = () => {
     const data = exportLogs(
       entries,
       generation,
       { level: levelFilter, category, from, to, searched: !!appliedSearch },
       feed.gap,
+      sharing,
     )
     const uri = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
     const link = document.createElement('a')
@@ -452,6 +465,7 @@ export function LogResource({ nodes, subscriptionNodes, subscriptions }: LogReso
               size="xs"
               checked={strict}
               onCheckedChange={(v) => {
+                setManualCopy(undefined)
                 setStrict(v)
                 try {
                   localStorage.setItem('logPrivacy', v ? 'strict' : 'daily')
@@ -465,6 +479,7 @@ export function LogResource({ nodes, subscriptionNodes, subscriptions }: LogReso
           <Button size="sm" variant="outline" disabled={!entries.length || !modern} onClick={download}>
             {t('logs.export')}
           </Button>
+          <span className="text-muted-foreground">{strict ? t('logs.shareStrict') : t('logs.shareDaily')}</span>
           <Button
             size="sm"
             variant="outline"
@@ -565,7 +580,8 @@ export function LogResource({ nodes, subscriptionNodes, subscriptions }: LogReso
                 entry={entry}
                 strict={strict}
                 historical={outsideCapture(runtimeLevel, entry.level)}
-                nodeNames={nodeNames}
+                nodeNames={nodeNames.display}
+                onCopy={copy}
               />
             ))}
           </div>
@@ -587,6 +603,26 @@ export function LogResource({ nodes, subscriptionNodes, subscriptions }: LogReso
           {t(`logs.${feed.status}`, { defaultValue: feed.status })} {paused && t('logs.paused')}
         </span>
       </footer>
+      <Dialog open={manualCopy?.strict === strict} onOpenChange={(open) => !open && setManualCopy(undefined)}>
+        <DialogContent
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            copyFieldRef.current?.focus()
+            copyFieldRef.current?.select()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t('logs.manualCopy')}</DialogTitle>
+          </DialogHeader>
+          <Textarea
+            ref={copyFieldRef}
+            className="max-h-[50vh] font-mono"
+            aria-label={t('logs.copy')}
+            value={manualCopy?.text ?? ''}
+            readOnly
+          />
+        </DialogContent>
+      </Dialog>
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent>
           <DialogHeader>

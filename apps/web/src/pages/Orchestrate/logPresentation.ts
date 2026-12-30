@@ -5,7 +5,7 @@ const numberPattern = /^\d+(?:\.\d+)?$/
 const sensitiveText = /[{}@?]|:\/\/|bearer\s|token=|password=/i
 const timestampPattern = /^[\d:\-T+.Z]+$/
 const numeric =
-  /^(?:elapsed_ms|total_ms|cache_ms|routing_ms|upstream_ms|request_len|response_len|sent_bytes|request_bytes|response_bytes|bytes_client_to_direct|bytes_direct_to_client|bytes_client_to_proxy|bytes_proxy_to_client|latency_ms|count|additional|rcode|removed|program_count|map_count|binding_count)$/
+  /^(?:elapsed_ms|total_ms|cache_ms|routing_ms|upstream_ms|request_len|response_len|sent_bytes|request_bytes|response_bytes|bytes_client_to_direct|bytes_direct_to_client|bytes_client_to_proxy|bytes_proxy_to_client|uplink_bytes|downlink_bytes|client_to_remote_bytes|remote_to_client_bytes|bytes_client_to_remote|bytes_remote_to_client|latency_ms|count|additional|rcode|removed|program_count|map_count|binding_count)$/
 const publicNames = new Set([
   'qname',
   'sniffed',
@@ -111,11 +111,11 @@ const codes = new Set([
 ])
 type LogNode = Pick<NodeResource, 'id' | 'name' | 'tag' | 'subscriptionID'>
 const positivePid = /^[1-9]\d*$/
-const runtimeNode = /^__daed_node_(\d+)$/
+export const runtimeNode = /^__daed_node_(\d+)$/
 const unsafeLabel =
   /\p{Cc}|authorization|bearer\s|basic\s|(?:pass(?:word|wd)?|pwd|token|api[_-]?key|secret|auth|signature|credential|cookie)\s*[:=]|%3a%2f/iu
 
-function safeLabel(value?: string | null) {
+export function safeLabel(value?: string | null) {
   const label = value?.trim()
   return label && !sensitiveText.test(label) && !unsafeLabel.test(label) && !runtimeNode.test(label) ? label : undefined
 }
@@ -126,7 +126,7 @@ export function buildLogNodeNames(
   subscriptionNodes: readonly LogNode[] = [],
   subscriptions: readonly Pick<SubscriptionSummaryResource, 'id' | 'tag'>[] = [],
   labels = { manual: 'Manual', subscription: 'Subscription' },
-): ReadonlyMap<string, string> {
+) {
   const sources = new Map(subscriptions.map(({ id, tag }) => [id, safeLabel(tag)]))
   const names = new Map<string, string>()
   const groups = new Map<string, LogNode[]>()
@@ -141,23 +141,28 @@ export function buildLogNodeNames(
       else groups.set(name, [node])
     }
   }
+  // Keep display-only disambiguation IDs out of shared logs.
+  const sharedOverrides = new Map<string, string>()
   for (const [name, group] of groups) {
     if (group.length < 2) continue
     const counts = new Map<string, number>()
     for (const { id, subscriptionID } of group) {
-      const source = subscriptionID
-        ? (sources.get(subscriptionID) ?? `${labels.subscription} #${subscriptionID}`)
-        : labels.manual
+      const tag = subscriptionID ? sources.get(subscriptionID) : labels.manual
+      if (!tag) sharedOverrides.set(id, name)
+      const source = tag ?? `${labels.subscription} #${subscriptionID}`
       const label = `${name} (${source})`
       names.set(id, label)
       counts.set(label, (counts.get(label) ?? 0) + 1)
     }
     for (const { id } of group) {
       const label = names.get(id)!
-      if ((counts.get(label) ?? 0) > 1) names.set(id, `${label} #${id}`)
+      if ((counts.get(label) ?? 0) > 1) {
+        if (!sharedOverrides.has(id)) sharedOverrides.set(id, label)
+        names.set(id, `${label} #${id}`)
+      }
     }
   }
-  return names
+  return { display: names, sharedName: (id: string) => sharedOverrides.get(id) ?? names.get(id) }
 }
 
 function logNodeLabel(value: string, names: ReadonlyMap<string, string> | undefined, fallback: string) {
@@ -182,7 +187,7 @@ function pathFields(raw: string) {
 }
 const identity =
   /^(?:peer|client|client_ip|client_addr|source_addr|src|src_ip|src_port|pid|pname|process_name|device|device_id|mac)$/
-const safeCode = /^[a-z][a-z0-9_]{0,75}$/
+export const safeCode = /^[a-z][a-z0-9_]{0,75}$/
 const outcomes = ['ok', 'blocked', 'failed', 'reply_dropped', 'unknown']
 const levels = ['error', 'fatal', 'panic', 'warn', 'warning', 'info', 'debug', 'trace']
 export function presentLog(entry: LogEntry, strict: boolean, names?: ReadonlyMap<string, string>, fallback = 'Node') {
@@ -214,29 +219,6 @@ export function presentLog(entry: LogEntry, strict: boolean, names?: ReadonlyMap
     level: levels.includes(entry.level) ? entry.level : '—',
     fields,
   }
-}
-export function exportLogs(
-  entries: LogEntry[],
-  generation: string,
-  filter: { level: string; category: string; from?: number; to?: number; searched: boolean },
-  gap: boolean,
-) {
-  const rows = entries.map((entry) => presentLog(entry, true))
-  return JSON.stringify(
-    {
-      generation,
-      filter,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      scope: 'displayed',
-      firstId: rows[0]?.id,
-      lastId: rows.at(-1)?.id,
-      gap,
-      truncated: rows.some((r) => r.fields.truncated === 'true'),
-      items: rows,
-    },
-    null,
-    2,
-  )
 }
 const order = ['error', 'warn', 'info', 'debug', 'trace']
 export function outsideCapture(capture: string, level: string) {
