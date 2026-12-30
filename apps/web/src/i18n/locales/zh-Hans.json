@@ -314,7 +314,6 @@
     "addAlternative": "添加匹配项（或）",
     "removeAlternative": "移除此匹配",
     "must": "强制出口 (must)",
-    "geoTag": "@ 后是完整标签名。例如 boc@!cn 只匹配带 !cn 标签的条目。“取反”作用于整个条件。",
     "addCondition": "添加条件",
     "removeCondition": "移除条件",
     "enable": "启用规则",

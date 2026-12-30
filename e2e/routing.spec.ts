@@ -153,7 +153,6 @@ test.describe('Simple domain rules', () => {
     const type = editor.getByRole('combobox')
     await dialog.getByRole('button', { name: w.add, exact: true }).click()
     await value.fill('category-bank-cn, boc@!cn, synology')
-    await expect(editor.getByText(w.geoTag)).toBeVisible()
     await expect(editor.getByRole('checkbox', { name: w.not, exact: true })).not.toBeChecked()
     await editor.getByRole('button', { name: w.addAlternative }).click()
     await type.nth(1).selectOption('suffix')
