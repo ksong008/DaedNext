@@ -13,6 +13,7 @@ import { isFresh, observationAge, rankedLatency } from '~/apis/resources/latency
 import { LatencyBadge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { diagnosticRows, diagnosticStates, groupMemberIds } from './diagnostic_rows'
+import { LatencyScopePicker, LatencyScopeTags } from './LatencyScopePicker'
 
 type Results = Record<string, NodeLatencyProbeResult>
 interface Props {
@@ -98,35 +99,46 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
   const [selection, setSelection] = useState<string[]>([])
   const [filter, setFilter] = useState('')
   const [page, setPage] = useState(0)
-  const [group, setGroup] = useState('')
-  const [sub, setSub] = useState('')
+  const [groupIds, setGroupIds] = useState(() => new Set<string>())
+  const [subIds, setSubIds] = useState(() => new Set<string>())
   const { job, start, progress } = probe
   const busy = !!progress
   const listRef = useRef<HTMLUListElement>(null)
-  const expanded = useGroupsQuery(!!group)
-  const groupInfo = groups.find((g) => g.id === group)
-  const fullGroup = expanded.data?.groups.find((g) => g.id === group)
-  const missingSub = !!sub && !subscriptions.some((s) => s.id === sub)
-  const unavailable = !!group && (expanded.isError || !groupInfo || !fullGroup)
-  const loading = !!group && expanded.isFetching
-  const members = useMemo(
-    () => (group ? groupMemberIds(unavailable || loading ? undefined : fullGroup) : null),
-    [group, fullGroup, unavailable, loading],
-  )
+  const sources = useMemo(() => new Map(subscriptions.map((s) => [s.id, s.tag || `#${s.id}`])), [subscriptions])
+  const groupNames = useMemo(() => new Map(groups.map((g) => [g.id, g.name])), [groups])
+  const expanded = useGroupsQuery(groupIds.size > 0)
+  const missingScope = [...subIds].some((id) => !sources.has(id)) || [...groupIds].some((id) => !groupNames.has(id))
+  const loading = groupIds.size > 0 && expanded.isFetching
+  const members = useMemo(() => {
+    if (!groupIds.size) return null
+    const chosen = expanded.data?.groups.filter((g) => groupIds.has(g.id)) ?? []
+    // Never run a partial union while a selected group is missing or refreshing.
+    if (loading || expanded.isError || chosen.length !== groupIds.size) return undefined
+    return groupMemberIds(chosen)
+  }, [expanded.data, expanded.isError, loading, groupIds])
   const visible = useMemo(
-    () => (missingSub ? [] : diagnosticRows(nodes, results, sub, members, filter, descending, status)),
-    [nodes, results, sub, members, filter, descending, status, missingSub],
+    () =>
+      missingScope || members === undefined
+        ? []
+        : diagnosticRows(nodes, results, subIds, members, filter, descending, status),
+    [nodes, results, subIds, members, filter, descending, status, missingScope],
   )
   const ids = useMemo(() => new Set(visible.map((node) => node.id)), [visible])
   const selected = selection.filter((id) => ids.has(id))
-  const filtered = !!(group || sub || filter.trim() || status)
-  const onlyGroup = !!group && !sub && !filter.trim() && !status
-  const onlySub = !!sub && !group && !filter.trim() && !status
-  const testVisible = () => {
-    if (!visible.length || busy) return
+  const rowFilter = !!(filter.trim() || status)
+  const filtered = !!(groupIds.size || subIds.size || rowFilter)
+  const selectionUnavailable = selection.length !== selected.length
+  const primaryLabel = selection.length
+    ? t('latency.selected', { n: selected.length })
+    : filtered
+      ? t('latency.filtered', { n: visible.length })
+      : t('latency.all', { n: visible.length })
+  const testTarget = () => {
+    if (busy || !visible.length || selectionUnavailable) return
+    if (selected.length) return start({ scope: 'selected', ids: selected })
     if (!filtered) return start()
-    if (onlyGroup) return start({ scope: 'group', id: group })
-    if (onlySub) return start({ scope: 'subscription', id: sub })
+    if (!rowFilter && groupIds.size === 1 && !subIds.size) return start({ scope: 'group', id: [...groupIds][0] })
+    if (!rowFilter && subIds.size === 1 && !groupIds.size) return start({ scope: 'subscription', id: [...subIds][0] })
     return start({ scope: 'selected', ids: [...ids] })
   }
   const resetPage = () => {
@@ -134,9 +146,26 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
     setPage(0)
     if (listRef.current) listRef.current.scrollTop = 0
   }
-  const failedIds = job?.failedIds?.filter((id) => !filtered || ids.has(id)) ?? []
-  const unfinishedIds = job?.unfinishedIds?.filter((id) => !filtered || ids.has(id)) ?? []
-  const sources = useMemo(() => new Map(subscriptions.map((s) => [s.id, s.tag || `#${s.id}`])), [subscriptions])
+  const subscriptionScope = {
+    label: t('latency.chooseSubscription'),
+    options: sources,
+    selected: subIds,
+    onChange: (next: Set<string>) => {
+      setSubIds(next)
+      resetPage()
+    },
+  }
+  const groupScope = {
+    label: t('latency.chooseGroup'),
+    options: groupNames,
+    selected: groupIds,
+    onChange: (next: Set<string>) => {
+      setGroupIds(next)
+      resetPage()
+    },
+  }
+  const failedIds = job?.failedIds?.filter((id) => ids.has(id)) ?? []
+  const unfinishedIds = job?.unfinishedIds?.filter((id) => ids.has(id)) ?? []
   const maxPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1)
   const currentPage = Math.min(page, maxPage)
   const pending = new Set(busy ? job?.unfinishedIds : [])
@@ -154,26 +183,6 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
         <span className="mr-auto rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
           {t('latency.valid', { n: ready })}
         </span>
-        {busy ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={probe.cancelling || job?.status === 'finalizing' || job?.status === 'cancelling'}
-            onClick={() => void probe.cancel()}
-          >
-            {t('latency.stop')}
-          </Button>
-        ) : (
-          <Button size="sm" disabled={!visible.length} onClick={() => void testVisible()}>
-            {onlyGroup
-              ? t('latency.group')
-              : onlySub
-                ? t('latency.subscription')
-                : filtered
-                  ? t('latency.filtered', { n: visible.length })
-                  : t('latency.all')}
-          </Button>
-        )}
       </div>
       {job && (
         <div role="status" className="mt-3 space-y-1 rounded-md bg-muted/50 px-3 py-2 text-xs tabular-nums sm:text-sm">
@@ -196,65 +205,54 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
           </div>
           {active && <progress className="h-1.5 w-full accent-primary" max={job.total || 1} value={job.completed} />}
           {job.status === 'failed' && <div className="text-destructive">{t('latency.error')}</div>}
-          {!busy && (
-            <div className="flex flex-wrap gap-2">
-              {!!failedIds.length && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void start({ scope: 'selected', ids: failedIds, sourceJobId: job.id })}
-                >
-                  {t('latency.failedRetry')}
-                </Button>
-              )}
-              {!!unfinishedIds.length && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void start({ scope: 'selected', ids: unfinishedIds, sourceJobId: job.id })}
-                >
-                  {t('latency.resume')}
-                </Button>
-              )}
-            </div>
-          )}
         </div>
       )}
-      <div className="mt-3 space-y-3 border-t pt-3">
+      <div className="sticky top-[61px] z-20 mt-2 flex flex-wrap items-center gap-2 bg-card py-2 md:static">
+        {busy ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={probe.cancelling || job?.status === 'finalizing' || job?.status === 'cancelling'}
+            onClick={() => void probe.cancel()}
+          >
+            {t('latency.stop')}
+          </Button>
+        ) : (
+          <>
+            <Button size="sm" disabled={!visible.length || selectionUnavailable} onClick={() => void testTarget()}>
+              {primaryLabel}
+            </Button>
+            {job && failedIds.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void start({ scope: 'selected', ids: failedIds, sourceJobId: job.id })}
+              >
+                {t('latency.failedRetry', { n: failedIds.length })}
+              </Button>
+            )}
+            {job && unfinishedIds.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void start({ scope: 'selected', ids: unfinishedIds, sourceJobId: job.id })}
+              >
+                {t('latency.resume', { n: unfinishedIds.length })}
+              </Button>
+            )}
+            {selection.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => setSelection([])}>
+                {t('latency.clearSelection')}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      <div className="space-y-3 border-t pt-3">
         <p className="text-xs text-muted-foreground">{t('latency.hint')}</p>
-        <div className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-[1fr_1fr_1.35fr_auto_auto_auto]">
-          <select
-            aria-label={t('latency.chooseSubscription')}
-            className={control}
-            value={sub}
-            onChange={(e) => {
-              setSub(e.target.value)
-              resetPage()
-            }}
-          >
-            <option value="">{t('latency.chooseSubscription')}</option>
-            {subscriptions.map((s) => (
-              <option key={s.id} value={s.id}>
-                {sources.get(s.id)}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={t('latency.chooseGroup')}
-            className={control}
-            value={group}
-            onChange={(e) => {
-              setGroup(e.target.value)
-              resetPage()
-            }}
-          >
-            <option value="">{t('latency.chooseGroup')}</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+        <div className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-[1fr_1fr_1.35fr_auto_auto]">
+          <LatencyScopePicker {...subscriptionScope} />
+          <LatencyScopePicker {...groupScope} />
           <input
             type="search"
             aria-label={t('latency.clearSearch')}
@@ -295,34 +293,17 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
             <option value="asc">{t('latency.ascending')}</option>
             <option value="desc">{t('latency.descending')}</option>
           </select>
-          <Button
-            className="col-span-2 xl:col-span-1"
-            size="sm"
-            variant="outline"
-            disabled={busy || !selected.length}
-            onClick={() => void start({ scope: 'selected', ids: selected })}
-          >
-            {t('latency.selected', { n: selected.length })}
-          </Button>
         </div>
         {filtered && (
           <div className="flex flex-wrap items-center gap-2">
-            {sub && (
-              <span className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">
-                {sources.get(sub) ?? `#${sub}`}
-              </span>
-            )}
-            {group && (
-              <span className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">
-                {groupInfo?.name ?? `#${group}`}
-              </span>
-            )}
+            <LatencyScopeTags {...subscriptionScope} />
+            <LatencyScopeTags {...groupScope} />
             <Button
               variant="ghost"
               size="sm"
               onClick={() => {
-                setGroup('')
-                setSub('')
+                setGroupIds(new Set())
+                setSubIds(new Set())
                 setFilter('')
                 setStatus('')
                 resetPage()
@@ -332,11 +313,11 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
             </Button>
           </div>
         )}
-        {missingSub ? (
+        {missingScope ? (
           <p className="py-6 text-center text-muted-foreground">{t('latency.scopeError')}</p>
         ) : loading ? (
           <p className="py-6 text-center">{t('latency.loadingGroup')}</p>
-        ) : unavailable ? (
+        ) : members === undefined ? (
           <button type="button" className="text-destructive" onClick={() => void expanded.refetch()}>
             {t('latency.groupError')}
           </button>
@@ -350,7 +331,7 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
               <li
                 key={n.id}
                 data-probe-node={n.id}
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] hover:bg-muted/35 items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]"
+                className="grid min-w-0 grid-cols-1 hover:bg-muted/35 items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
               >
                 <label className="flex min-w-0 items-center gap-2">
                   <input
@@ -371,20 +352,14 @@ export function LatencyPanel({ nodes, groups, subscriptions, results, now, probe
                         : t('workspaceSummary.manualNode')}
                     </span>
                   </span>
+                  {pending.has(n.id) && (
+                    <span className="shrink-0 text-xs text-muted-foreground">{t('latency.testing')}</span>
+                  )}
                 </label>
-                <div className="col-span-2 grid gap-2 pl-5 sm:col-span-1 sm:grid-cols-2 sm:pl-0">
+                <div className="grid gap-2 pl-5 sm:grid-cols-2 sm:pl-0">
                   <FamilyResult family="ipv4" row={results[n.id]} now={now} />
                   <FamilyResult family="ipv6" row={results[n.id]} now={now} />
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="col-start-2 row-start-1 sm:col-start-3"
-                  disabled={busy}
-                  onClick={() => void start({ scope: 'selected', ids: [n.id] })}
-                >
-                  {pending.has(n.id) ? t('latency.testing') : t('latency.single')}
-                </Button>
               </li>
             )
           })}
