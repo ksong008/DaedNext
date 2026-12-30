@@ -1,4 +1,4 @@
-const modes = ['gfw', 'nonCn', 'cnOnly', 'global', 'macOnly'] as const
+export const modes = ['gfw', 'nonCn', 'cnOnly', 'global', 'macOnly'] as const
 export type RoutingSimpleMode = (typeof modes)[number]
 export type MacAction = 'proxy' | 'direct'
 
