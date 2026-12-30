@@ -17,7 +17,7 @@ export type OrchestrateSectionKey = keyof typeof ORCHESTRATE_SECTION_IDS
 export type OrchestrateSectionId = (typeof ORCHESTRATE_SECTION_IDS)[OrchestrateSectionKey]
 export type ShellNavLabelKey =
   | 'shell.overview'
-  | 'latency.panel'
+  | 'latency.nav'
   | 'log'
   | 'config'
   | 'dns'
@@ -44,7 +44,7 @@ export const SHELL_NAV_ITEMS: ShellNavItem[] = [
   {
     key: 'diagnostics',
     id: ORCHESTRATE_SECTION_IDS.diagnostics,
-    labelKey: 'latency.panel',
+    labelKey: 'latency.nav',
     icon: Gauge,
   },
   {

@@ -494,7 +494,7 @@ function NodeRow({
   transport,
   latencyLabel,
 }: {
-  rank: number
+  rank: number | null
   title: string
   subtitle: string
   protocol?: string
@@ -503,13 +503,19 @@ function NodeRow({
 }) {
   return (
     <div
+      data-latency-rank={rank ?? 'expired'}
       className={cn(
         summaryResourceCardClassName,
-        'grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2.5 sm:grid-cols-[32px_minmax(0,1fr)_auto] sm:gap-3 sm:px-3',
+        'grid grid-cols-[28px_minmax(0,1fr)] items-center gap-2 px-2.5 py-2.5 sm:grid-cols-[32px_minmax(0,1fr)_auto] sm:gap-3 sm:px-3',
       )}
     >
-      <span className="grid h-7 w-7 place-items-center rounded-[11px] bg-primary/8 text-xs font-extrabold text-primary sm:h-8 sm:w-8 sm:rounded-[12px]">
-        {rank}
+      <span
+        className={cn(
+          'grid h-7 w-7 place-items-center rounded-[11px] text-xs font-extrabold sm:h-8 sm:w-8 sm:rounded-[12px]',
+          rank === null ? 'bg-muted text-muted-foreground' : 'bg-primary/8 text-primary',
+        )}
+      >
+        {rank ?? '—'}
       </span>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
@@ -518,7 +524,9 @@ function NodeRow({
         </div>
         <span className="block truncate text-sm text-muted-foreground">{subtitle}</span>
       </div>
-      <LatencyBadge tone="success">{latencyLabel}</LatencyBadge>
+      <LatencyBadge tone={rank === null ? 'unavailable' : 'success'} className="col-start-2 sm:col-start-3">
+        {latencyLabel}
+      </LatencyBadge>
     </div>
   )
 }
@@ -593,6 +601,7 @@ function formatInterfaceSummary(items: Array<{ name: string; addresses?: string[
 interface RankedNode {
   node: NodeResource
   latency: number
+  expired: boolean
   source: { type: 'manual' } | { type: 'subscription'; name: string }
 }
 
@@ -604,36 +613,26 @@ function getTopNodes(
 ): RankedNode[] {
   const rankedNodes: RankedNode[] = []
   const seenNodeIds = new Set<string>()
-
+  function add(node: NodeResource, source: RankedNode['source']) {
+    if (seenNodeIds.has(node.id)) return
+    const result = nodeLatencies?.[node.id]
+    const latency = result?.latencyMs ?? result?.expiredLatency?.ms
+    if (latency == null || !Number.isFinite(latency)) return
+    seenNodeIds.add(node.id)
+    rankedNodes.push({ node, source, latency, expired: !!result?.expiredLatency })
+  }
   for (const node of nodes) {
-    if (node.subscriptionID) continue
-
-    rankedNodes.push({
-      node,
-      latency: nodeLatencies?.[node.id]?.latencyMs ?? Number.POSITIVE_INFINITY,
-      source: { type: 'manual' },
-    })
-    seenNodeIds.add(node.id)
+    if (!node.subscriptionID) add(node, { type: 'manual' })
   }
-
   for (const node of subscriptionBackedNodes) {
-    if (seenNodeIds.has(node.id)) continue
-
-    rankedNodes.push({
-      node,
-      latency: nodeLatencies?.[node.id]?.latencyMs ?? Number.POSITIVE_INFINITY,
-      source: {
-        type: 'subscription',
-        name: (node.subscriptionID && subscriptionNameById.get(node.subscriptionID)) || '—',
-      },
+    add(node, {
+      type: 'subscription',
+      name: (node.subscriptionID && subscriptionNameById.get(node.subscriptionID)) || '—',
     })
-    seenNodeIds.add(node.id)
   }
 
-  return rankedNodes
-    .filter((row) => Number.isFinite(row.latency))
-    .sort((left, right) => left.latency - right.latency)
-    .slice(0, 3)
+  // Expired observations can fill unused slots, never displace a current result.
+  return rankedNodes.sort((a, b) => Number(a.expired) - Number(b.expired) || a.latency - b.latency).slice(0, 3)
 }
 
 export const WorkspaceSummaryCards = memo(
@@ -969,7 +968,7 @@ export const WorkspaceSummaryCards = memo(
             <div className="min-h-0 max-h-[326px] space-y-2 overflow-y-auto overscroll-contain pr-1 lg:max-h-[276px]">
               <div className="space-y-2">
                 {topNodes.length === 0 && <p className="text-sm text-muted-foreground">{t('latency.empty')}</p>}
-                {topNodes.map(({ node, source }, index) => {
+                {topNodes.map(({ node, source, expired }, index) => {
                   const sourceLabel =
                     source.type === 'subscription'
                       ? `${t('workspaceSummary.fromSubscription')} · ${source.name}`
@@ -979,7 +978,7 @@ export const WorkspaceSummaryCards = memo(
                   return (
                     <NodeRow
                       key={node.id}
-                      rank={index + 1}
+                      rank={expired ? null : index + 1}
                       title={node.name || node.tag || node.address}
                       subtitle={nodeMeta}
                       protocol={node.protocol || undefined}

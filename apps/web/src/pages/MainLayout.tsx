@@ -201,7 +201,9 @@ export function MainLayout() {
             <div className="mx-auto w-full max-w-[1600px] px-4 pb-24 pt-6 sm:px-7 lg:px-9 lg:pb-10 lg:pt-8">
               <div className="workspace-heading">
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight sm:text-[30px]">{t(activeItem.labelKey)}</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight sm:text-[30px]">
+                    {t(activeSection === 'diagnostics' ? 'latency.panel' : activeItem.labelKey)}
+                  </h1>
                   {activeSection !== 'overview' && (
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                       {t(`design.descriptions.${activeSection}`)}

@@ -12,22 +12,23 @@ export function diagnosticState(result?: NodeLatencyProbeResult) {
   return 'failed'
 }
 
-export function groupMemberIds(group?: GroupResource) {
+export function groupMemberIds(groups: GroupResource[]) {
   const ids = new Set<string>()
-  if (!group) return ids
-  for (const node of group.nodes) ids.add(node.id)
-  for (const binding of group.subscriptions) {
-    for (const node of binding.matchedNodes) ids.add(node.id)
+  for (const group of groups) {
+    for (const node of group.nodes) ids.add(node.id)
+    for (const binding of group.subscriptions) {
+      for (const node of binding.matchedNodes) ids.add(node.id)
+    }
   }
   return ids
 }
 
 // Results have already passed the shared freshness and address family checks.
-// A missing group is an empty set. Only an absent filter allows all groups.
+// An empty union matches nothing. Only a null member filter allows all groups.
 export function diagnosticRows(
   nodes: NodeResource[],
   results: Record<string, NodeLatencyProbeResult>,
-  subscription: string,
+  subscriptions: ReadonlySet<string>,
   members: Set<string> | null,
   text: string,
   descending: boolean,
@@ -37,7 +38,7 @@ export function diagnosticRows(
   const filtered = nodes.filter(
     (node) =>
       (!status || diagnosticState(results[node.id]) === status) &&
-      (!subscription || node.subscriptionID === subscription) &&
+      (!subscriptions.size || (node.subscriptionID != null && subscriptions.has(node.subscriptionID))) &&
       (!members || members.has(node.id)) &&
       (!search || [node.name, node.tag, node.address].some((s) => s?.toLocaleLowerCase().includes(search))),
   )

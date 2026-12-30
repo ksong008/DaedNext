@@ -13,7 +13,7 @@ const api = new APIClient(`${location.origin}/api`, 'fixture')
 const nodes = Array.from({ length: 14 }, (_, i) => ({
   id: String(i + 1),
   name: `Sample ${i + 1}`,
-  subscriptionID: i % 2 ? '19' : null,
+  subscriptionID: i % 2 ? '19' : i < 6 ? '20' : null,
 }))
 function Diagnostics() {
   const { data } = useNodeLatenciesQuery(60000)
@@ -34,8 +34,13 @@ function Diagnostics() {
         groups={[
           { id: '23', name: 'Local' },
           { id: '24', name: 'Empty' },
+          { id: '25', name: 'Second' },
+          { id: '26', name: 'Missing' },
         ]}
-        subscriptions={[{ id: '19', tag: 'Sample feed' }]}
+        subscriptions={[
+          { id: '19', tag: 'Sample feed' },
+          { id: '20', tag: 'Second feed' },
+        ]}
       />
     </>
   )

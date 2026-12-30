@@ -1,6 +1,14 @@
+import type { Page } from 'playwright/test'
 import { checkWidth, expect, test } from './fixtures/browser'
 
 test.use({ site: 'feed' })
+
+async function toggleOptions(page: Page, label: string, ...names: string[]) {
+  await page.getByRole('button', { name: label, exact: true }).click()
+  const menu = page.getByRole('dialog', { name: label })
+  for (const name of names) await menu.getByRole('checkbox', { name, exact: true }).click()
+  await menu.getByRole('button', { name: 'Done' }).click()
+}
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const now = 1700000000
@@ -104,7 +112,13 @@ test.beforeEach(async ({ page }) => {
           nodes: [node(1), node(2)],
           subscriptions: [{ subscriptionId: 19, matchedNodes: [2, 4, 6, 8, 10, 12].map(node), matchedCount: 6 }],
         }
-        return Response.json({ items: [group, { ...group, id: 24, nodes: [], subscriptions: [] }] })
+        return Response.json({
+          items: [
+            group,
+            { ...group, id: 24, nodes: [], subscriptions: [] },
+            { ...group, id: 25, name: 'Second', nodes: [2, 3, 4, 7, 14].map(node), subscriptions: [] },
+          ],
+        })
       }
       if (u.pathname === '/api/events/latency') {
         order.push(`sse-${u.searchParams.get('after_seq')}`)
@@ -201,7 +215,7 @@ for (const width of [1280, 375]) {
     await page.evaluate(() => window.latency.send(6, 6, 'failed'))
     await expect(status).toContainText('Unfinished 8')
     await expect.poll(async () => (await read()).live).toBe(false)
-    await btn(width === 375 ? 'Retry failed' : 'Test unfinished').click()
+    await btn(width === 375 ? 'Retry failed (1)' : 'Test unfinished (8)').click()
     await expect.poll(async () => (await read()).posts.length).toBe(1)
     expect((await read()).posts[0]).toMatchObject({
       scope: 'selected',
@@ -217,15 +231,18 @@ test('scoped actions, fresh keys, conflict and exact cancellation', async ({ pag
   await page.goto('/?latency#idle')
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
   const read = () => page.evaluate(() => window.latency.read())
-  await page.locator('[data-probe-node="1"]').getByRole('button').click()
+  await expect(page.locator('[data-probe-node] button')).toHaveCount(0)
+  await page.locator('[data-probe-node="1"] input').check()
+  await btn('Test selected (1)').click()
+  await btn('Clear selection').click()
   await page.locator('[data-probe-node="2"] input').check()
   await page.locator('[data-probe-node="3"] input').check()
   await btn('Test selected (2)').click()
-  await page.getByLabel('Choose group').selectOption('23')
-  await btn('Test group').click()
-  await page.getByLabel('Choose group').selectOption('')
-  await page.getByLabel('Choose subscription').selectOption('19')
-  await btn('Test subscription').click()
+  await toggleOptions(page, 'Choose group', 'Local')
+  await btn('Test filtered (7)').click()
+  await toggleOptions(page, 'Choose group', 'Local')
+  await toggleOptions(page, 'Choose subscription', 'Sample feed')
+  await btn('Test filtered (7)').click()
   await btn('Clear filters').click()
   await expect.poll(async () => (await read()).posts.length).toBe(4)
   const { posts } = await read()
@@ -237,7 +254,7 @@ test('scoped actions, fresh keys, conflict and exact cancellation', async ({ pag
   ])
   expect(new Set(posts.map((p) => p.client_request_id)).size).toBe(4)
   await page.evaluate(() => window.latency.busy())
-  await btn('Test all').click()
+  await btn('Test all (14)').click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(btn('View progress')).toBeVisible()
   await expect(btn('Back')).toBeVisible()
@@ -258,12 +275,13 @@ for (const width of [390, 1366]) {
       page.locator('[data-probe-node]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-probe-node')))
     await expect(sub).toBeVisible()
     expect((await sub.boundingBox())!.x).toBeLessThan((await group.boundingBox())!.x)
-    await sub.selectOption('19')
+    await toggleOptions(page, 'Choose subscription', 'Sample feed')
     await expect.poll(ids).toEqual(['12', '8', '4', '6', '2', '10', '14'])
     await page.locator('[data-probe-node="14"] input').check()
-    await group.selectOption('23')
+    await expect(btn('Test selected (1)')).toBeVisible()
+    await toggleOptions(page, 'Choose group', 'Local')
     await expect.poll(ids).toEqual(['12', '8', '4', '6', '2', '10'])
-    await expect(btn('Test selected (0)')).toBeDisabled()
+    await expect(btn('Test filtered (6)')).toBeEnabled()
     await page.getByLabel('All statuses').selectOption('stale')
     await expect.poll(ids).toEqual(['10'])
     await page.getByLabel('All statuses').selectOption('ok')
@@ -279,7 +297,7 @@ for (const width of [390, 1366]) {
     })
     await page.getByRole('searchbox').fill('Sample 1')
     await expect.poll(ids).toEqual(['12', '10'])
-    await group.selectOption('24')
+    await toggleOptions(page, 'Choose group', 'Local', 'Empty')
     await expect.poll(ids).toEqual([])
     await expect(btn('Test filtered (0)')).toBeDisabled()
     await expect(page.getByText('No matching nodes')).toBeVisible()
@@ -287,5 +305,34 @@ for (const width of [390, 1366]) {
     await btn('Clear filters').click()
     await expect(page.locator('[data-probe-node]')).toHaveCount(14)
     await checkWidth(page)
+  })
+}
+
+for (const width of [375, 1366]) {
+  test(`multi-select unions, intersection, deduplication and missing sources ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 810 })
+    await page.goto('/?latency#idle')
+    const btn = (name: string) => page.getByRole('button', { name, exact: true })
+    const post = async (n: number, expected: number[]) => {
+      await btn(`Test filtered (${expected.length})`).click()
+      await expect.poll(() => page.evaluate(() => window.latency.read().posts.length)).toBe(n)
+      const body = await page.evaluate(() => window.latency.read().posts.at(-1))
+      expect(body).toMatchObject({ scope: 'selected', ids: expected })
+    }
+    await toggleOptions(page, 'Choose subscription', 'Sample feed', 'Second feed')
+    await post(1, [3, 1, 2, 4, 5, 6, 8, 10, 12, 14])
+    await toggleOptions(page, 'Choose group', 'Local', 'Second')
+    await post(2, [3, 1, 2, 4, 6, 8, 10, 12, 14])
+    await btn('Choose subscription').click()
+    const menu = page.getByRole('dialog', { name: 'Choose subscription' })
+    await expect(menu.getByRole('checkbox', { name: 'Second feed' })).toBeChecked()
+    await menu.getByRole('button', { name: 'Clear selection' }).click()
+    await page.keyboard.press('Escape')
+    await post(3, [3, 1, 2, 4, 6, 7, 8, 10, 12, 14])
+    await toggleOptions(page, 'Choose group', 'Missing')
+    await expect(btn('Test filtered (0)')).toBeDisabled()
+    await checkWidth(page)
+    await btn('Clear filters').click()
+    await expect(btn('Test all (14)')).toBeEnabled()
   })
 }
